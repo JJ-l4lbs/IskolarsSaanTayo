@@ -34,7 +34,7 @@ Complete these 4 steps on your machine before handing this file to Antigravity:
   # Optional offline fallback (only if you have 16GB+ RAM):
   ollama pull gpt-oss:20b
   ```
-- [ ] **4. Open Your Project in Antigravity:** Open your target repository in Antigravity IDE and paste the **Setup Prompt** from Section 3 below.
+- [x] **4. Open Your Project in Antigravity:** Open your target repository in Antigravity IDE and paste the **Setup Prompt** from Section 3 below.
 
 ---
 
