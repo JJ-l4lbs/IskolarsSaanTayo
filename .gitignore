@@ -1,0 +1,31 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+TestResults/
+*.trx
+*.coverage
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+*.local
+secrets.json
+appsettings.*.local.json
+*.key
+*.pem
+
+# Temporary / scratch
+z-temp/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,62 @@
+<UserControl x:Class="IskolarsSaanTayo.Views.Dashboard.ProfileView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:IskolarsSaanTayo.Views.Dashboard">
+    <Grid Margin="20">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <!-- Profile Header -->
+                <Border Background="#8B0000" Padding="20" CornerRadius="10" Margin="0,0,0,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Width="60" Height="60" Background="#FFD700" CornerRadius="30" Margin="0,0,20,0">
+                            <TextBlock Text="J" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="My Profile" FontSize="20" FontWeight="Bold" Foreground="White" Margin="0,0,0,5" />
+                            <TextBlock x:Name="WelcomeLabel" Foreground="White" Margin="0,0,0,5" />
+                            <TextBlock x:Name="EmailLabel" Foreground="#E0E0E0" />
+                        </StackPanel>
+
+                        <Button Grid.Column="2" Content="Edit Profile" Padding="12,6" VerticalAlignment="Center" Click="OpenEditProfile" />
+                    </Grid>
+                </Border>
+
+                <!-- Toggles -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                    <Button Content="Saved Places" Padding="12,6" Margin="0,0,10,0" Click="ShowSavedPlaces" />
+                    <Button Content="My Reviews" Padding="12,6" Click="ShowMyReviews" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Content -->
+            <Grid>
+                <local:SavedPlacesView x:Name="SavedPlacesPane" />
+                <local:MyReviewsView x:Name="MyReviewsPane" Visibility="Collapsed" />
+            </Grid>
+        </DockPanel>
+
+        <!-- Edit Profile Overlay -->
+        <Grid x:Name="EditProfileOverlay" Background="#66000000" Visibility="Collapsed">
+            <local:EditProfileView x:Name="EditProfileControl" />
+        </Grid>
+
+        <!-- Inline Toast -->
+        <Border x:Name="ToastBanner"
+                Background="#2E7D32"
+                Padding="20,10"
+                CornerRadius="20"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="Collapsed"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" Foreground="White" FontWeight="Bold" />
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,80 @@
+<UserControl x:Class="IskolarsSaanTayo.Views.Dashboard.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <!-- Top Bar -->
+            <Grid Background="#8B0000" Height="60">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="Iskolar's Saan Tayo?"
+                           FontSize="18"
+                           Foreground="White"
+                           VerticalAlignment="Center"
+                           Margin="15,0,0,0" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,15,0">
+                    <Border x:Name="UserInfoBox"
+                            Background="#FFD700"
+                            Padding="12,6"
+                            CornerRadius="15"
+                            Margin="0,0,15,0"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="UserInfoLabel" FontWeight="Bold" />
+                    </Border>
+
+                    <Button x:Name="AdminPanelButton"
+                            Content="Admin Panel"
+                            Padding="10,5"
+                            Margin="0,0,15,0"
+                            VerticalAlignment="Center"
+                            Click="ToggleAdminPanel" />
+
+                    <Button Content="Logout"
+                            Padding="10,5"
+                            VerticalAlignment="Center"
+                            Click="HandleLogout" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Navigation Bar -->
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Stretch"
+                        Background="#F2F2F2">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10">
+                    <Button Content="Map View" Padding="12,6" Margin="0,0,15,0" Click="ShowMap" />
+                    <Button Content="Browse" Padding="12,6" Margin="0,0,15,0" Click="ShowBrowse" />
+                    <Button Content="Rankings" Padding="12,6" Margin="0,0,15,0" Click="ShowRankings" />
+                    <Button Content="My Profile" Padding="12,6" Click="ShowProfile" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Center Content + Admin Overlay -->
+        <Grid>
+            <ContentControl x:Name="ContentPane" Margin="15" />
+
+            <Grid x:Name="AdminOverlay" Visibility="Collapsed">
+                <Border Background="#59000000" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="40">
+                    <Border MaxWidth="1000"
+                            Background="White"
+                            CornerRadius="12"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="20" ShadowDepth="5" Opacity="0.25" Color="Black" />
+                        </Border.Effect>
+                        <ContentControl x:Name="AdminCard" />
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

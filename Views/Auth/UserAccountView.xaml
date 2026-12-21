@@ -1,0 +1,23 @@
+<UserControl x:Class="IskolarsSaanTayo.Views.Auth.UserAccountView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="White">
+    <Border Padding="30" Background="White" CornerRadius="20">
+        <StackPanel>
+            <TextBlock Text="?" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10" />
+            <TextBlock Text="Iskolar's Saan Tayo?" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,6" />
+            <TextBlock Text="User Access" Foreground="#666666" HorizontalAlignment="Center" Margin="0,0,0,16" />
+
+            <Button Content="← Change Account Type" HorizontalAlignment="Stretch" Padding="8,6" Margin="0,0,0,16" Click="HandleChangeAccountType" />
+
+            <Border Background="#F0F0F0" Padding="5" CornerRadius="20" HorizontalAlignment="Center" Margin="0,0,0,20">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="LoginButton" Content="Login" Padding="18,6" Margin="0,0,8,0" Click="ShowLogin" />
+                    <Button x:Name="SignupButton" Content="Sign Up" Padding="18,6" Click="ShowSignup" />
+                </StackPanel>
+            </Border>
+
+            <ContentControl x:Name="ContentPane" />
+        </StackPanel>
+    </Border>
+</UserControl>
