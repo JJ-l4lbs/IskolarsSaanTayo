@@ -42,4 +42,5 @@ Before editing:
 - Run applicable gates documented in `AGENTS.md` using Windows-safe commands. Never suppress warnings or failing tests, and report gates that could not be run.
 - Update repository documentation when required by the active spec or `AGENTS.md`.
 - If the same test or build error fails twice, stop looping and recommend switching to `opencode-go/kimi-k3.1-pro` (or using `/undo`).
+- **Commit & Push to Feature Branch:** After all verification gates pass, confirm you are on the active spec's feature/fix branch (never `main`; if on `main`, create/switch to the spec's branch first). Stage only your in-scope changed files explicitly by path (never `git add -A`/`git add .`, and never stage `bin/`, `obj/`, `z-temp/`, secrets, or `docs/comments/*-review.md`), commit with a Conventional Commit message referencing the spec ID (e.g., `feat(...): ... (FEAT-NNN)`), and push to the remote feature branch (`git push -u origin <branch>`). Never merge into or push directly to `main` (merging is handled after Antigravity's `code-reviewer` `PASS`).
 - Keep code, comments, documentation, and commit messages professional.

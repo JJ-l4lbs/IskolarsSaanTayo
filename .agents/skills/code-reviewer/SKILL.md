@@ -12,6 +12,7 @@ Deliver strict, evidence-based code reviews on `IskolarsSaanTayo` changes before
 1. **Read-Only by Default:** Never edit, format, or mutate application code, tests, specs, or other workspace files during review unless the user explicitly asks to apply approved fixes. The sole built-in write exceptions are:
    - Creating or appending to the spec's companion review log (`docs/comments/<TYPE>-<NNN>-<short-description>-review.md`).
    - Creating or updating ADR files under `docs/adr/` **only** after asking the user and receiving confirmation.
+   - Running the post-`PASS` commit, push, and merge-to-`main` flow **only** after asking the user and receiving confirmation.
 2. **Anti-False-Positive Rule:** Never flag a defect from a diff hunk alone. Read the full surrounding file and search callers/consumers of modified classes, interfaces, and methods before reporting an issue. Tag every finding as `Confirmed` or `Needs Verification`, and never flag unrelated legacy code unless the diff worsens, exposes, or breaks it.
 3. **No Fabrication:** Never claim `dotnet build` or `dotnet test` passed without running them and observing exit code `0`. Never invent file paths, line numbers, or test results.
 4. **Re-Review Deduplication:** When reviewing follow-up fixes, reconcile prior findings (`RESOLVED`, `STILL OPEN`, `REGRESSED`) before listing new issues.
@@ -54,6 +55,11 @@ Deliver strict, evidence-based code reviews on `IskolarsSaanTayo` changes before
 Present findings in chat and append a dated `## Round N (YYYY-MM-DD)` section to `docs/comments/<TYPE>-<NNN>-<short-description>-review.md` (creating the file with a `# Review Log: [TYPE-NNN] <Title>` header if it does not yet exist; never overwrite prior rounds) containing:
 - **Verdict:**
   - **`PASS`:** Ready to merge. If a major architectural decision or trade-off warrants an ADR in `docs/adr/`, ask the user directly in plain chat text (do **not** use `ask_question` or a toggleable prompt), e.g., `"Would you like me to create/update an ADR in docs/adr/ for <decision>?"`. If the user confirms, create or update only the relevant ADR under `docs/adr/` (following `docs/adr/TEMPLATE.md` with standard Markdown links) without modifying any files outside `docs/adr/`.
+    - Also ask the user directly in plain chat text (do **not** use `ask_question`) whether to run the post-`PASS` commit, push, and merge flow. If the user confirms:
+      1. Run `git status --short --untracked-files=all` and verify no `bin/`, `obj/`, `z-temp/`, or secret files are staged or untracked. Keep any unrelated out-of-scope edits (e.g., workflow-tooling changes) separate rather than mixing them into the feature commit.
+      2. On the feature branch (`<branch>`), stage explicitly by path and commit any remaining in-scope files (such as `docs/comments/<TYPE>-<NNN>-<short-description>-review.md` and any confirmed `docs/adr/` file), then push to `origin/<branch>` (`git push -u origin <branch>`).
+      3. Switch to `main`, merge `<branch>` with `--no-ff` (`git merge --no-ff <branch> -m "Merge branch '<branch>' into main"`), and push `origin main`.
+      4. Verify `git status --short` is clean and report the resulting commit SHAs.
   - **`CHANGES REQUESTED`:** Include a compact remediation checklist ready to paste into a fresh OpenCode `implementer` session.
 - **Verification Gates:** Exact commands run (`dotnet restore`, `dotnet build`, `dotnet test`, `git status` / `data/` check) and observed outcomes.
 - **Findings:** Grouped by severity (**Critical**, **Major**, **Minor**, **Informational**) with `path:line` citations, `Confirmed` / `Needs Verification` tags, `[In-Scope]` tag when discovered during the targeted feature check, reconciliation status (`RESOLVED`, `STILL OPEN`, `REGRESSED`) on Round 2+, and concrete fix guidance.
