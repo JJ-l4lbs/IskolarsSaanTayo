@@ -1,0 +1,53 @@
+@if (!string.IsNullOrWhiteSpace(Text))
+{
+    <span class="pill-base @VariantClass">@Text</span>
+}
+
+@code {
+    /// <summary>Use the <see cref="Text"/> as a budget label, mapped to a low/mid/high price pill.</summary>
+    public const string KindBudget = "budget";
+
+    /// <summary>Amenity pill (Wi-Fi, charging).</summary>
+    public const string KindAmenity = "amenity";
+
+    /// <summary>Payment method pill (cash, online payment).</summary>
+    public const string KindPayment = "payment";
+
+    /// <summary>Venue type pill (air-conditioned, open air).</summary>
+    public const string KindVenueType = "venue-type";
+
+    private static readonly string[] PriceVariants = ["pill-price-low", "pill-price-mid", "pill-price-high"];
+
+    [Parameter]
+    [EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>One of <see cref="KindBudget"/>, <see cref="KindAmenity"/>, <see cref="KindPayment"/>, or <see cref="KindVenueType"/>.</summary>
+    [Parameter]
+    public string Kind { get; set; } = KindAmenity;
+
+    private string VariantClass => Kind switch
+    {
+        KindBudget => GetBudgetVariantClass(Text),
+        KindPayment => "pill-payment",
+        KindVenueType => "pill-env",
+        _ => "pill-amenity"
+    };
+
+    /// <summary>
+    /// Maps a budget label from <see cref="PlaceConstants.Budgets"/> to its price
+    /// variant in declaration order (low, mid, high). Unknown labels use the mid variant.
+    /// </summary>
+    public static string GetBudgetVariantClass(string? budget)
+    {
+        for (int index = 0; index < PlaceConstants.Budgets.Count && index < PriceVariants.Length; index++)
+        {
+            if (string.Equals(PlaceConstants.Budgets[index], budget, StringComparison.OrdinalIgnoreCase))
+            {
+                return PriceVariants[index];
+            }
+        }
+
+        return "pill-price-mid";
+    }
+}

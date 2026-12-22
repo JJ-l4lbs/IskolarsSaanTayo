@@ -1,24 +1,534 @@
 @page "/"
 @page "/map"
+@layout MapLayout
+@implements IAsyncDisposable
+@inject IPlaceService PlaceService
+@inject GoogleMapsOptions GoogleMapsOptions
+@inject IJSRuntime JS
 
 <PageTitle>Explore Map — Iskolar's Saan Tayo?</PageTitle>
 
-<section aria-labelledby="map-heading" class="space-y-6">
-    <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
-        <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">PUP Main Campus Guide</p>
-        <h1 id="map-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Find your next campus spot</h1>
-        <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
-            Explore places around PUP Main Campus. The interactive Google Map is coming soon.
-        </p>
-        <div class="mt-6 flex flex-wrap gap-3">
-            <a href="/browse"
-               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
-                Browse Places
-            </a>
-            <a href="/rankings"
-               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
-                View Rankings
-            </a>
-        </div>
+<h1 class="sr-only">Explore places around PUP Main Campus</h1>
+
+@{
+    // Shared between the desktop rail and the mobile floating overlay so search and
+    // category chips stay a single source of truth. The id scopes the sr-only label.
+    RenderFragment<string> searchBlock = id => @<div class="pointer-events-auto space-y-2">
+            <div class="relative">
+                <label for="@id" class="sr-only">Search places</label>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted">
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path stroke-linecap="round" d="m16 16 4.5 4.5" />
+                </svg>
+                <input id="@id"
+                       type="text"
+                       value="@_searchQuery"
+                       @oninput="OnSearchInput"
+                       placeholder="Search places..."
+                       autocomplete="off"
+                       spellcheck="false"
+                       class="block min-h-[44px] w-full rounded-[var(--radius-pill)] border border-black/10 bg-surface-card py-2 pl-10 pr-12 text-sm text-ink-primary shadow-card placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2" />
+                @if (!string.IsNullOrEmpty(_searchQuery))
+                {
+                    <button type="button"
+                            @onclick="ClearSearch"
+                            aria-label="Clear search"
+                            class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-[var(--radius-pill)] text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
+                            <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                }
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:pb-0" role="group" aria-label="Filter by category">
+                @foreach (string category in CategoryOptions)
+                {
+                    bool isSelected = string.Equals(_selectedCategory, category, StringComparison.OrdinalIgnoreCase);
+                    <button type="button"
+                            @onclick="() => SelectCategory(category)"
+                            aria-pressed="@(isSelected ? "true" : "false")"
+                            class="@GetChipClass(isSelected)">
+                        @category
+                    </button>
+                }
+            </div>
+        </div>;
+
+    // Shared between the desktop rail and the mobile bottom sheet list mode.
+    RenderFragment placeList = @<div class="space-y-2">
+            @if (_isLoading)
+            {
+                <div role="status" aria-live="polite">
+                    <span class="sr-only">Loading places near PUP...</span>
+                    @for (int index = 0; index < 4; index++)
+                    {
+                        <div class="animate-pulse rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-3.5" aria-hidden="true">
+                            <div class="h-4 w-2/3 rounded bg-surface-muted"></div>
+                            <div class="mt-2 h-3 w-1/2 rounded bg-surface-muted"></div>
+                            <div class="mt-3 h-5 w-1/3 rounded-full bg-surface-muted"></div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (!_loadSucceeded)
+            {
+                <div class="@GetBannerClass()" role="alert">
+                    <p class="font-semibold">@(_result?.FailureReason == PlaceLoadFailureReason.NotConfigured ? "Places are not configured" : "Unable to load places")</p>
+                    <p class="mt-1 leading-6">@(_result?.ErrorMessage ?? "Please try again.")</p>
+                    <button type="button"
+                            @onclick="RetryLoadAsync"
+                            class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        Retry
+                    </button>
+                </div>
+            }
+            else if (_places.Count == 0)
+            {
+                <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 text-center">
+                    <p class="font-display text-base font-extrabold text-ink-primary">No places near PUP yet</p>
+                    <p class="mt-1 text-sm leading-6 text-ink-secondary">Check back soon for student-friendly spots around campus.</p>
+                </div>
+            }
+            else if (_filteredPlaces.Count == 0)
+            {
+                <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 text-center">
+                    <p class="font-display text-base font-extrabold text-ink-primary">No places match your filter</p>
+                    <p class="mt-1 text-sm leading-6 text-ink-secondary">Try a different search or category.</p>
+                    <button type="button"
+                            @onclick="ClearFilters"
+                            class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-4 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        Clear filters
+                    </button>
+                </div>
+            }
+            else
+            {
+                @foreach (PlaceSummary place in _filteredPlaces)
+                {
+                    bool isActive = string.Equals(place.PlaceId, _selectedPlaceId, StringComparison.Ordinal);
+                    <button type="button"
+                            @onclick="() => SelectFromCardAsync(place)"
+                            aria-pressed="@(isActive ? "true" : "false")"
+                            class="@GetCardClass(isActive)">
+                        <span class="flex items-start justify-between gap-3">
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate font-display text-sm font-extrabold text-ink-primary">@place.Name</span>
+                                <span class="mt-0.5 block truncate text-xs text-ink-secondary">@(string.IsNullOrWhiteSpace(place.Address) ? place.Category : place.Address)</span>
+                            </span>
+                            <span class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-primary" aria-label="@GetRatingAriaLabel(place)">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-3.5 w-3.5 text-rating-star">
+                                    <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                </svg>
+                                @FormatRating(place.AverageRating)
+                                <span class="font-normal text-ink-muted">(@place.ReviewCount)</span>
+                            </span>
+                        </span>
+                        <span class="mt-2 flex flex-wrap items-center gap-2">
+                            <span class="rounded-full bg-pup-maroon/10 px-2.5 py-0.5 text-[11px] font-bold text-pup-maroon">@place.Category</span>
+                            <PillTag Kind="@PillTag.KindBudget" Text="@place.Budget" />
+                        </span>
+                    </button>
+                }
+            }
+        </div>;
+}
+
+@* The workspace stops above the mobile bottom nav; absolutely positioned children
+   would otherwise cover the layout's bottom padding. *@
+<div @ref="_workspaceElement" class="absolute inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] top-0 outline-none lg:bottom-0" tabindex="-1" @onkeydown="OnWorkspaceKeyDown">
+    @* Map layer: a single canvas whose insets follow the rail and drawer. *@
+    <div class="absolute inset-0 transition-[left,right] duration-200 ease-out motion-reduce:transition-none lg:left-[360px] @(SelectedPlace is null ? "lg:right-0" : "lg:right-[440px]")">
+        <GoogleMapCanvas @ref="_mapCanvas"
+                         Places="_filteredPlaces"
+                         SelectedPlaceId="_selectedPlaceId"
+                         OnPlaceSelected="SelectFromMarkerAsync"
+                         MapAvailabilityChanged="OnMapAvailabilityChanged" />
+
+        @if (!_mapUnavailable)
+        {
+            <button type="button"
+                    @onclick="RecenterAsync"
+                    aria-label="Recenter on PUP"
+                    title="Recenter on PUP"
+                    class="absolute bottom-[5.5rem] right-3 z-10 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full border border-black/10 bg-surface-card px-4 py-2 text-sm font-semibold text-ink-primary shadow-overlay transition-colors hover:bg-cream-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 lg:bottom-6 lg:right-6">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 text-pup-maroon">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+                <span class="hidden lg:inline">Recenter on PUP</span>
+            </button>
+        }
     </div>
-</section>
+
+    @* Desktop left rail *@
+    <aside aria-label="Places list" class="absolute inset-y-0 left-0 z-20 hidden w-[360px] flex-col border-r border-black/10 bg-surface-card lg:flex">
+        <div class="shrink-0 border-b border-black/10 p-4">
+            @{ RenderFragment desktopSearch = searchBlock("map-search-desktop"); }
+            @desktopSearch
+            <p class="mt-3 text-xs text-ink-secondary" aria-live="polite">@CountText</p>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto p-3">
+            @placeList
+        </div>
+    </aside>
+
+    @* Desktop right slide-over drawer *@
+    @if (SelectedPlace is not null)
+    {
+        <div class="absolute inset-y-0 right-0 z-20 hidden w-[440px] flex-col border-l border-black/10 bg-surface-card shadow-overlay lg:flex">
+            <MapPlacePreviewDrawer Place="SelectedPlace" OnClose="CloseSelection" />
+        </div>
+    }
+
+    @* Mobile floating search + category chips *@
+    <div class="pointer-events-none absolute inset-x-0 top-0 z-20 px-3 pt-3 lg:hidden">
+        @{ RenderFragment mobileSearch = searchBlock("map-search-mobile"); }
+        @mobileSearch
+    </div>
+
+    @* Mobile bottom sheet *@
+    <section aria-label="Places near PUP"
+             class="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[var(--radius-card)] border-t border-black/10 bg-surface-card shadow-overlay transition-[height] duration-200 ease-out motion-reduce:transition-none lg:hidden @SheetHeightClass">
+        <div class="flex shrink-0 items-center gap-2 border-b border-black/10 py-1.5 pl-4 pr-2">
+            <button type="button"
+                    @onclick="ToggleSheet"
+                    aria-expanded="@(_sheet == SheetState.Collapsed ? "false" : "true")"
+                    aria-controls="map-sheet-content"
+                    aria-label="@(_sheet == SheetState.Collapsed ? "Expand place list" : "Collapse place list")"
+                    class="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                <span class="h-1.5 w-10 shrink-0 rounded-full bg-black/20" aria-hidden="true"></span>
+                <span class="truncate text-sm font-semibold text-ink-primary" aria-live="polite">@SheetSummaryText</span>
+            </button>
+            @if (_sheet == SheetState.Collapsed)
+            {
+                <button type="button"
+                        @onclick="OpenSheet"
+                        class="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    @(_isDetailMode ? "Details" : "Show list")
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        @onclick="ToggleExpanded"
+                        aria-label="@(_sheet == SheetState.Expanded ? "Collapse to half height" : "Expand to full height")"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                        @if (_sheet == SheetState.Expanded)
+                        {
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                        }
+                        else
+                        {
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6" />
+                        }
+                    </svg>
+                </button>
+            }
+        </div>
+
+        @if (_sheet != SheetState.Collapsed)
+        {
+            <div id="map-sheet-content" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+                @if (_isDetailMode && SelectedPlace is not null)
+                {
+                    <MapPlacePreviewDrawer Place="SelectedPlace" OnClose="CloseSelection" OnBack="BackToList" />
+                }
+                else
+                {
+                    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                        @placeList
+                    </div>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private const string CardBaseClass = "flex min-h-[44px] w-full cursor-pointer flex-col rounded-[var(--radius-card)] border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2";
+
+    private const string ChipBaseClass = "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] border px-3.5 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2";
+
+    private static readonly string[] CategoryOptions = [PlaceFilterHelper.AllCategories, .. PlaceConstants.Categories];
+
+    private enum SheetState
+    {
+        Collapsed,
+        Half,
+        Expanded
+    }
+
+    private const string InteropModulePath = "./js/googleMapsInterop.js";
+
+    private readonly CancellationTokenSource _loadCts = new();
+
+    private GoogleMapCanvas? _mapCanvas;
+    private ElementReference _workspaceElement;
+    private IJSObjectReference? _interops;
+    private bool _isLoading = true;
+    private bool _loadSucceeded;
+    private PlaceLoadResult? _result;
+    private IReadOnlyList<PlaceSummary> _places = Array.Empty<PlaceSummary>();
+    private IReadOnlyList<PlaceSummary> _filteredPlaces = Array.Empty<PlaceSummary>();
+    private string _searchQuery = string.Empty;
+    private string _selectedCategory = PlaceFilterHelper.AllCategories;
+    private string? _selectedPlaceId;
+    private bool _isDetailMode;
+    private SheetState _sheet = SheetState.Collapsed;
+    private bool _mapUnavailable;
+
+    private PlaceSummary? SelectedPlace =>
+        _selectedPlaceId is null
+            ? null
+            : _places.FirstOrDefault(place => string.Equals(place.PlaceId, _selectedPlaceId, StringComparison.Ordinal));
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(_searchQuery) || PlaceFilterHelper.IsCategoryFilterActive(_selectedCategory);
+
+    private string SheetHeightClass => _sheet switch
+    {
+        SheetState.Half => "h-[48%]",
+        SheetState.Expanded => "h-[82%]",
+        _ => "h-20"
+    };
+
+    private string SheetSummaryText
+    {
+        get
+        {
+            if (_isLoading)
+            {
+                return "Loading places near PUP...";
+            }
+
+            if (!_loadSucceeded)
+            {
+                return "Couldn't load places";
+            }
+
+            PlaceSummary? selected = SelectedPlace;
+            if (_isDetailMode && selected is not null)
+            {
+                return $"{selected.Name} · {FormatRating(selected.AverageRating)} ({selected.ReviewCount})";
+            }
+
+            return HasActiveFilters
+                ? $"{_filteredPlaces.Count} of {_places.Count} places near PUP"
+                : $"{_filteredPlaces.Count} places near PUP";
+        }
+    }
+
+    private string CountText
+    {
+        get
+        {
+            if (_isLoading || !_loadSucceeded)
+            {
+                return string.Empty;
+            }
+
+            return HasActiveFilters
+                ? $"{_filteredPlaces.Count} of {_places.Count} places"
+                : $"{_filteredPlaces.Count} places";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mapUnavailable = !GoogleMapsOptions.IsConfigured;
+        await LoadPlacesAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _loadCts.Cancel();
+        _loadCts.Dispose();
+
+        if (_interops is not null)
+        {
+            try
+            {
+                await _interops.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is gone; the module reference cannot be released remotely.
+            }
+        }
+    }
+
+    private async Task LoadPlacesAsync()
+    {
+        _isLoading = true;
+        _loadSucceeded = false;
+
+        try
+        {
+            PlaceLoadResult result = await PlaceService.GetPlacesAsync(_loadCts.Token);
+            _result = result;
+            _places = result.Places;
+            _loadSucceeded = result.IsSuccess;
+            ApplyFilters();
+
+            // Surface problems on mobile, where a collapsed sheet would hide them.
+            if (!result.IsSuccess || _places.Count == 0)
+            {
+                _sheet = SheetState.Half;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The view was disposed mid-load; nothing to update.
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private Task RetryLoadAsync() => LoadPlacesAsync();
+
+    private void ApplyFilters()
+    {
+        _filteredPlaces = PlaceFilterHelper.Filter(_places, _searchQuery, _selectedCategory);
+
+        if (_selectedPlaceId is not null
+            && !_filteredPlaces.Any(place => string.Equals(place.PlaceId, _selectedPlaceId, StringComparison.Ordinal)))
+        {
+            _selectedPlaceId = null;
+            _isDetailMode = false;
+        }
+    }
+
+    private void OnSearchInput(ChangeEventArgs args)
+    {
+        _searchQuery = args.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void ClearSearch()
+    {
+        _searchQuery = string.Empty;
+        ApplyFilters();
+    }
+
+    private void SelectCategory(string category)
+    {
+        _selectedCategory = category;
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _selectedCategory = PlaceFilterHelper.AllCategories;
+        ApplyFilters();
+    }
+
+    private Task SelectFromCardAsync(PlaceSummary place) => SelectAsync(place, focusOnMap: true);
+
+    private Task SelectFromMarkerAsync(string placeId)
+    {
+        PlaceSummary? place = _places.FirstOrDefault(candidate =>
+            string.Equals(candidate.PlaceId, placeId, StringComparison.Ordinal));
+
+        return place is null ? Task.CompletedTask : SelectAsync(place, focusOnMap: false);
+    }
+
+    private async Task SelectAsync(PlaceSummary place, bool focusOnMap)
+    {
+        _selectedPlaceId = place.PlaceId;
+        _isDetailMode = true;
+        _sheet = SheetState.Half;
+
+        // The selected card is replaced by the detail view, so focus would otherwise
+        // fall back to the page body and Escape would never reach the workspace.
+        await FocusWorkspaceAsync();
+
+        if (focusOnMap && place.HasValidCoordinates && _mapCanvas is not null)
+        {
+            await _mapCanvas.FocusPlaceAsync(place.Latitude!.Value, place.Longitude!.Value);
+        }
+    }
+
+    private async Task FocusWorkspaceAsync()
+    {
+        try
+        {
+            _interops ??= await JS.InvokeAsync<IJSObjectReference>("import", InteropModulePath);
+            await _interops.InvokeVoidAsync("focusElement", _workspaceElement);
+        }
+        catch (JSException)
+        {
+            // Keyboard focus stays where it is; the close button remains available.
+        }
+    }
+
+    private void CloseSelection()
+    {
+        _selectedPlaceId = null;
+        _isDetailMode = false;
+    }
+
+    private void BackToList()
+    {
+        _isDetailMode = false;
+    }
+
+    private Task RecenterAsync() => _mapCanvas?.RecenterCampusAsync() ?? Task.CompletedTask;
+
+    private Task OnMapAvailabilityChanged(bool isMapReady)
+    {
+        _mapUnavailable = !isMapReady;
+        return Task.CompletedTask;
+    }
+
+    private void ToggleSheet() =>
+        _sheet = _sheet == SheetState.Collapsed ? SheetState.Half : SheetState.Collapsed;
+
+    private void OpenSheet() => _sheet = SheetState.Half;
+
+    private void ToggleExpanded() =>
+        _sheet = _sheet == SheetState.Expanded ? SheetState.Half : SheetState.Expanded;
+
+    private void OnWorkspaceKeyDown(KeyboardEventArgs args)
+    {
+        if (!string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_selectedPlaceId is not null)
+        {
+            CloseSelection();
+        }
+        else if (_sheet != SheetState.Collapsed)
+        {
+            _sheet = SheetState.Collapsed;
+        }
+    }
+
+    private static string FormatRating(double rating) => rating.ToString("0.0");
+
+    private static string GetRatingAriaLabel(PlaceSummary place) =>
+        $"Rated {FormatRating(place.AverageRating)} out of 5 from {place.ReviewCount} {(place.ReviewCount == 1 ? "review" : "reviews")}";
+
+    private string GetBannerClass() =>
+        _result?.FailureReason == PlaceLoadFailureReason.NotConfigured
+            ? "rounded-[var(--radius-card)] border border-warning/30 bg-warning-bg p-4 text-sm text-warning"
+            : "rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-4 text-sm text-danger";
+
+    private static string GetCardClass(bool isActive) =>
+        CardBaseClass
+        + (isActive
+            ? " border-pup-maroon bg-cream-card ring-1 ring-pup-maroon/30"
+            : " border-black/10 bg-surface-card hover:border-cream-border hover:bg-cream-card/50");
+
+    private static string GetChipClass(bool isSelected) =>
+        ChipBaseClass
+        + (isSelected
+            ? " border-pup-maroon bg-pup-maroon font-semibold text-white"
+            : " border-black/10 bg-surface-card text-ink-primary hover:bg-surface-muted");
+}

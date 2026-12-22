@@ -1,0 +1,12 @@
+@inherits LayoutComponentBase
+
+<div class="flex h-dvh flex-col overflow-hidden bg-canvas text-ink-primary">
+    <DesktopTopNav />
+    <MobileTopHeader />
+
+    <main class="relative flex-1 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+        @Body
+    </main>
+
+    <MobileBottomNav />
+</div>

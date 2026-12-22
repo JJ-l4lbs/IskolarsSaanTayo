@@ -1,5 +1,7 @@
 using IskolarsSaanTayo.Web;
 using IskolarsSaanTayo.Web.Services.Auth;
+using IskolarsSaanTayo.Web.Services.Map;
+using IskolarsSaanTayo.Web.Services.Places;
 using IskolarsSaanTayo.Web.Services.UI;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
@@ -18,6 +20,15 @@ SupabaseOptions supabaseOptions = new()
 };
 
 builder.Services.AddSingleton(supabaseOptions);
+
+GoogleMapsOptions googleMapsOptions = new()
+{
+    ApiKey = builder.Configuration["GoogleMaps:ApiKey"] ?? string.Empty,
+    MapId = builder.Configuration["GoogleMaps:MapId"] ?? string.Empty
+};
+
+builder.Services.AddSingleton(googleMapsOptions);
+builder.Services.AddScoped<IPlaceService, SupabasePlaceService>();
 builder.Services.AddScoped<ISessionStorage, BrowserSessionStorage>();
 builder.Services.AddScoped<ISupabaseAuthService, SupabaseAuthService>();
 builder.Services.AddScoped<IToastService, ToastService>();

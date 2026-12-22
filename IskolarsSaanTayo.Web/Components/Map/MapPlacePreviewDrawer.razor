@@ -1,0 +1,228 @@
+@using System.Globalization
+
+<aside aria-label="Place details" role="region" class="flex min-h-0 w-full flex-1 flex-col bg-surface-card">
+    <header class="flex shrink-0 items-start justify-between gap-2 border-b border-cream-border bg-cream-card p-3">
+        <div class="flex min-w-0 flex-1 items-start gap-1">
+            @if (OnBack.HasDelegate)
+            {
+                <button type="button"
+                        @onclick="BackAsync"
+                        aria-label="Back to list"
+                        class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-pup-maroon/10 hover:text-pup-maroon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-7-7 7 7 7" />
+                    </svg>
+                </button>
+            }
+            <div class="min-w-0 pt-2.5">
+                <p class="text-xs font-bold uppercase tracking-wide text-pup-maroon">Place details</p>
+                <h2 class="mt-1 break-words font-display text-xl font-extrabold leading-tight text-ink-primary">@Place.Name</h2>
+            </div>
+        </div>
+        <button type="button"
+                @onclick="CloseAsync"
+                aria-label="Close place details"
+                class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-pup-maroon/10 hover:text-pup-maroon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    </header>
+
+    <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="relative aspect-[16/9] w-full overflow-hidden bg-pup-maroon/10">
+            @if (ShowPhoto)
+            {
+                <img src="@Place.PhotoUrl"
+                     alt="@($"{Place.Name} photo")"
+                     loading="lazy"
+                     decoding="async"
+                     @onerror="OnPhotoError"
+                     class="h-full w-full object-cover" />
+            }
+            else
+            {
+                <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-pup-maroon/10 px-6 text-center" role="img" aria-label="No photo available for @Place.Name">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-8 w-8 text-pup-maroon">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m3 16 5-5 4 4 3-3 6 6" />
+                        <circle cx="9" cy="9" r="1.5" />
+                    </svg>
+                    <span class="rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white">@CategoryLabel</span>
+                </div>
+            }
+            @if (ShowPhoto)
+            {
+                <span class="absolute bottom-3 left-3 rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white shadow-card">@CategoryLabel</span>
+            }
+        </div>
+
+        <div class="space-y-5 px-5 py-5">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span class="inline-flex items-center gap-1.5" aria-label="@RatingAriaLabel">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5 text-rating-star">
+                        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                    </svg>
+                    <span class="font-display text-lg font-extrabold text-ink-primary">@RatingText</span>
+                    <span class="text-sm text-ink-secondary">@ReviewText</span>
+                </span>
+                @if (DistanceText is not null)
+                {
+                    <span class="inline-flex items-center gap-1 rounded-full bg-cream-card px-3 py-1 text-xs font-semibold text-ink-primary">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5 text-pup-maroon">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" />
+                            <circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                        @DistanceText
+                    </span>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Place.Address))
+            {
+                <p class="text-sm leading-6 text-ink-secondary">@Place.Address</p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Place.Description))
+            {
+                <p class="text-sm leading-6 text-ink-primary">@Place.Description</p>
+            }
+
+            <div class="flex flex-wrap gap-2" aria-label="Place features">
+                <PillTag Kind="@PillTag.KindBudget" Text="@Place.Budget" />
+                <PillTag Kind="@PillTag.KindVenueType" Text="@Place.VenueType" />
+                @if (Place.HasWifi)
+                {
+                    <PillTag Kind="@PillTag.KindAmenity" Text="Wi-Fi" />
+                }
+                @if (Place.HasCharging)
+                {
+                    <PillTag Kind="@PillTag.KindAmenity" Text="Charging" />
+                }
+                @if (Place.AcceptsCash)
+                {
+                    <PillTag Kind="@PillTag.KindPayment" Text="Cash" />
+                }
+                @if (Place.AcceptsOnlinePayment)
+                {
+                    <PillTag Kind="@PillTag.KindPayment" Text="Online Payment" />
+                }
+            </div>
+        </div>
+    </div>
+
+    <footer class="grid shrink-0 grid-cols-2 gap-2 border-t border-black/10 bg-surface-card p-3 sm:gap-2.5 sm:p-4">
+        <a href="@DetailsUrl"
+           class="inline-flex min-h-[44px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] bg-pup-maroon px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 sm:px-5 sm:text-sm">
+            View Full Details
+        </a>
+        @if (GoogleMapsUrl is not null)
+        {
+            <a href="@GoogleMapsUrl"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-2.5 py-2 text-xs font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 sm:gap-2 sm:px-5 sm:text-sm">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />
+                </svg>
+                Open in Google Maps
+                <span class="sr-only">(opens in a new tab)</span>
+            </a>
+        }
+    </footer>
+</aside>
+
+@code {
+    private PlaceSummary? _photoPlace;
+    private bool _photoFailed;
+
+    [Parameter]
+    [EditorRequired]
+    public PlaceSummary Place { get; set; } = null!;
+
+    /// <summary>Invoked by the close button.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Renders a "Back to list" button that invokes this callback when assigned.</summary>
+    [Parameter]
+    public EventCallback OnBack { get; set; }
+
+    private string CategoryLabel => string.IsNullOrWhiteSpace(Place.Category) ? "Place" : Place.Category;
+
+    private string RatingText => Place.AverageRating.ToString("0.0", CultureInfo.CurrentCulture);
+
+    private string ReviewText => Place.ReviewCount == 1 ? "(1 review)" : $"({Place.ReviewCount} reviews)";
+
+    private string RatingAriaLabel =>
+        $"Rated {Place.AverageRating.ToString("0.0", CultureInfo.CurrentCulture)} out of 5 from {Place.ReviewCount} {(Place.ReviewCount == 1 ? "review" : "reviews")}";
+
+    private string DetailsUrl => $"/browse?placeId={Uri.EscapeDataString(Place.PlaceId)}";
+
+    private bool ShowPhoto => !_photoFailed && IsSafeImageUrl(Place.PhotoUrl);
+
+    private string? GoogleMapsUrl =>
+        Place.HasValidCoordinates
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                "https://www.google.com/maps/search/?api=1&query={0},{1}",
+                Place.Latitude!.Value,
+                Place.Longitude!.Value)
+            : null;
+
+    private string? DistanceText { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Place, _photoPlace))
+        {
+            _photoPlace = Place;
+            _photoFailed = false;
+        }
+
+        DistanceText = CalculateDistanceText();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task BackAsync() => OnBack.InvokeAsync();
+
+    private void OnPhotoError()
+    {
+        _photoFailed = true;
+    }
+
+    private string? CalculateDistanceText()
+    {
+        if (!Place.HasValidCoordinates)
+        {
+            return null;
+        }
+
+        double meters = CoordinateValidator.CalculateDistanceMeters(
+            PlaceConstants.PupMainCampusLatitude,
+            PlaceConstants.PupMainCampusLongitude,
+            Place.Latitude!.Value,
+            Place.Longitude!.Value);
+
+        if (meters < 1000.0)
+        {
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                "{0:0} m from PUP Main Campus",
+                Math.Round(meters / 10.0) * 10.0);
+        }
+
+        return string.Format(
+            CultureInfo.CurrentCulture,
+            "{0:0.0} km from PUP Main Campus",
+            meters / 1000.0);
+    }
+
+    /// <summary>
+    /// Photo URLs come from untrusted storage; only absolute HTTP(S) URLs are rendered.
+    /// </summary>
+    private static bool IsSafeImageUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+}
