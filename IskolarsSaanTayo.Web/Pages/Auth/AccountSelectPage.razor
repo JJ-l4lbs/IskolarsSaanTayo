@@ -1,0 +1,61 @@
+@page "/auth"
+@layout AuthLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Choose Account Type — Iskolar's Saan Tayo?</PageTitle>
+
+<section aria-labelledby="account-select-heading" class="space-y-5">
+    <div>
+        <h1 id="account-select-heading" class="font-display text-2xl font-extrabold text-ink-primary">Welcome, Iskolar!</h1>
+        <p class="mt-1 text-sm text-ink-secondary">Select your account type to continue</p>
+    </div>
+
+    <div class="space-y-3">
+        <a href="/auth/user"
+           class="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-card)] border-2 border-pup-maroon bg-surface-card px-4 py-3 text-left transition-colors hover:bg-cream-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            <span>
+                <span class="block font-display text-base font-bold text-pup-maroon">User Account</span>
+                <span class="block text-sm text-ink-secondary">Discover, rate, and save campus spots</span>
+            </span>
+            <span aria-hidden="true" class="text-lg text-pup-maroon">&rarr;</span>
+        </a>
+
+        <a href="/auth/admin"
+           class="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-card)] border-2 border-pup-gold-warm bg-surface-card px-4 py-3 text-left transition-colors hover:bg-cream-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            <span>
+                <span class="flex flex-wrap items-center gap-2 font-display text-base font-bold text-pup-maroon">
+                    Admin Access
+                    <span class="rounded-full bg-pup-gold-warm px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ink-primary">Admin</span>
+                </span>
+                <span class="block text-sm text-ink-secondary">Manage campus places &amp; listings</span>
+            </span>
+            <span aria-hidden="true" class="text-lg text-ink-primary">&rarr;</span>
+        </a>
+    </div>
+
+    <p>
+        <a href="/"
+           class="inline-flex min-h-[44px] cursor-pointer items-center rounded-[var(--radius-pill)] text-sm font-semibold text-pup-maroon underline-offset-2 hover:text-pup-maroon-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            &larr; Back to Home
+        </a>
+    </p>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is null)
+        {
+            return;
+        }
+
+        AuthenticationState state = await AuthenticationStateTask;
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+}

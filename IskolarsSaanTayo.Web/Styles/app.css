@@ -28,6 +28,10 @@
   --color-rating-star: #FBC02D;
   --color-save-star: #F59E0B;
   --color-rank-silver: #B0B7C3;
+  --color-danger: #B91C1C;
+  --color-danger-bg: #FEF2F2;
+  --color-warning: #92400E;
+  --color-warning-bg: #FFFBEB;
   --color-pill-ink: #222222;
 
   /* Typography */
