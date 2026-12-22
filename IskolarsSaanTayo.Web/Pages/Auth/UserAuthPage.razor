@@ -15,22 +15,26 @@
 
     <div role="tablist" aria-label="User access mode" class="grid grid-cols-2 gap-1 rounded-[var(--radius-pill)] bg-surface-muted p-1">
         <button type="button"
+                @ref="_loginTabRef"
                 role="tab"
                 id="user-login-tab"
                 aria-selected="@(_activeTab == UserAuthTab.Login ? "true" : "false")"
                 aria-controls="user-login-panel"
                 tabindex="@(_activeTab == UserAuthTab.Login ? "0" : "-1")"
                 @onclick="() => SelectTab(UserAuthTab.Login)"
+                @onkeydown="e => HandleTabKeyDown(e, UserAuthTab.Login)"
                 class="@TabClass(UserAuthTab.Login)">
             Log In
         </button>
         <button type="button"
+                @ref="_signupTabRef"
                 role="tab"
                 id="user-signup-tab"
                 aria-selected="@(_activeTab == UserAuthTab.SignUp ? "true" : "false")"
                 aria-controls="user-signup-panel"
                 tabindex="@(_activeTab == UserAuthTab.SignUp ? "0" : "-1")"
                 @onclick="() => SelectTab(UserAuthTab.SignUp)"
+                @onkeydown="e => HandleTabKeyDown(e, UserAuthTab.SignUp)"
                 class="@TabClass(UserAuthTab.SignUp)">
             Sign Up
         </button>
@@ -59,6 +63,9 @@
 
     private UserAuthTab _activeTab = UserAuthTab.Login;
 
+    private ElementReference _loginTabRef;
+    private ElementReference _signupTabRef;
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
@@ -79,6 +86,37 @@
     private void SelectTab(UserAuthTab tab)
     {
         _activeTab = tab;
+    }
+
+    private async Task HandleTabKeyDown(KeyboardEventArgs e, UserAuthTab current)
+    {
+        UserAuthTab next;
+        switch (e.Key)
+        {
+            case "ArrowLeft":
+            case "ArrowRight":
+                next = current == UserAuthTab.Login ? UserAuthTab.SignUp : UserAuthTab.Login;
+                break;
+            case "Home":
+                next = UserAuthTab.Login;
+                break;
+            case "End":
+                next = UserAuthTab.SignUp;
+                break;
+            default:
+                return;
+        }
+
+        SelectTab(next);
+
+        if (next == UserAuthTab.Login)
+        {
+            await _loginTabRef.FocusAsync();
+        }
+        else
+        {
+            await _signupTabRef.FocusAsync();
+        }
     }
 
     private void GoHome()

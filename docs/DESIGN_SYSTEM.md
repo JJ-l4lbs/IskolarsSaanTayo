@@ -39,6 +39,10 @@ Canonical visual tokens, typography, semantic pill styles, responsive breakpoint
 | `--color-rating-star` | `#FBC02D` | `PlaceDetailsView.xaml` (`RatingBar`) | Star rating display |
 | `--color-save-star` | `#F59E0B` | `PlaceDetailsView.xaml` (`SavePlaceButton`) | Bookmark toggle icon |
 | `--color-rank-silver` | `#B0B7C3` | `RankingsView.xaml` (`SecondPlaceBox`) | 2nd-place podium border & badge |
+| `--color-danger` | `#B91C1C` | — (web form validation & error text) | Inline validation errors & auth failure banners |
+| `--color-danger-bg` | `#FEF2F2` | — (web error banner surface) | Error alert background |
+| `--color-warning` | `#92400E` | — (web warning text) | Configuration / non-blocking warning text |
+| `--color-warning-bg` | `#FFFBEB` | — (web warning banner surface) | Warning alert background |
 
 ---
 
@@ -88,5 +92,6 @@ Mapped 1:1 from `Views/Styles/PlaceDetailsStyles.xaml` (`CategoryPillBorder` / `
   - `#FFFFFF` text on `#8B0000` (`--color-pup-maroon`) and `#B11212` (`--color-pup-maroon-bright`) meets AA.
   - `#1F2937` (`--color-ink-primary`) on `#FFD700` (`--color-pup-gold`), `#F4B400` (`--color-pup-gold-warm`), `#FFF7ED` (`--color-cream-card`), and `#FFFFFF` meets AA.
   - `#222222` (`--color-pill-ink`) on all 6 semantic pill backgrounds meets AA.
+  - `#B91C1C` (`--color-danger`) on `#FEF2F2` (`--color-danger-bg`) and `#92400E` (`--color-warning`) on `#FFFBEB` (`--color-warning-bg`) meet AA.
 - **Focus Visibility:** All interactive controls must include a visible focus ring: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2`.
 - **Landmarks & Semantics:** Use semantic `<header>`, `<main>`, and `<section aria-labelledby="...">` landmarks, plus `cursor-pointer` on clickable buttons.
