@@ -1,13 +1,13 @@
 # Iskolar's Saan Tayo?
 
-A desktop guide for **Polytechnic University of the Philippines (PUP)** students to discover, map, filter, save, and rate nearby study nooks, food spots, and hangout places around PUP Main Campus.
+A cross-platform guide (Windows desktop and web) for **Polytechnic University of the Philippines (PUP)** students to discover, map, filter, save, and rate nearby study nooks, food spots, and hangout places around PUP Main Campus.
 
-This repository contains two implementations of the same application:
+This repository is organized into four projects under `IskolarsSaanTayo.slnx`:
 
-- **WPF Desktop App (`IskolarsSaanTayo.csproj` — C# / .NET 10 WPF):** The Windows desktop app, opened via `IskolarsSaanTayo.slnx`.
-- **Web App (`IskolarsSaanTayo.Web/` — .NET 10 Blazor WebAssembly + Tailwind CSS v4):** Cross-platform web companion backed by Supabase and Google Maps JS, deployable to Vercel.
-- **`hellofx/` (Legacy Reference — Java 25 / JavaFX 25.0.1):** The original JavaFX implementation kept as a read-only reference. (`hellofx/hihihoho/` is an unused legacy scratch folder and should be ignored.)
-- **`CSHARP_REWRITE_PLAN.md`:** Architecture and 1-to-1 JavaFX-to-WPF rewrite mapping notes.
+- **WPF Desktop App (`IskolarsSaanTayo.csproj` — C# / .NET 10 WPF):** Windows 10/11 desktop app using local JSON storage (`data/`) and Microsoft Edge WebView2 (`Assets/html/pup_map.html`).
+- **Web App (`IskolarsSaanTayo.Web/` — .NET 10 Blazor WebAssembly + Tailwind CSS v4):** Cross-platform desktop and mobile web app backed by Supabase (Auth, Postgres, Storage) and Google Maps JS, deployable to Vercel.
+- **Shared Domain Library (`IskolarsSaanTayo.Core/` — .NET 10):** Shared models, validation rules, and constants used by both the WPF and Web apps.
+- **Unit Test Suite (`IskolarsSaanTayo.Tests/` — xUnit):** Automated tests covering validation, JSON serialization, local storage, models, Supabase schema/RLS alignment, and web services.
 
 ### Key Things to Know Upfront
 
@@ -15,7 +15,18 @@ This repository contains two implementations of the same application:
 - **Web App:** Connects to Supabase (Auth, Postgres, Storage) and optionally Google Maps JS via runtime `appsettings` configuration.
 - **Internet access is required** for:
   - Restoring NuGet packages (e.g., `Microsoft.Web.WebView2`) and npm packages (for Tailwind CSS in `IskolarsSaanTayo.Web/`).
-  - Loading the interactive campus map at runtime (`pup_map.html` in WPF; Google Maps JS in the web app).
+  - Loading the interactive campus map at runtime (`pup_map.html` via Leaflet/OpenStreetMap in WPF; Google Maps JS in the web app).
+
+---
+
+## Features
+
+- **Interactive PUP Main Campus Map:** Leaflet + OpenStreetMap (`Assets/html/pup_map.html`) in WPF; Google Maps JS with custom markers and a place preview drawer in the Web app.
+- **Browse, Search & Filter:** Discover spots by category, budget, and venue type, and inspect full place details.
+- **Ratings & Bookmarks:** Submit, update, and delete 1–5 star ratings/reviews and save favorite places.
+- **Rankings & Profile:** View top-ranked campus spots and manage student profile details.
+- **Admin Panel:** Create, edit, and delete places, upload place images (`data/place-images/` in WPF; Supabase `place-images` Storage bucket in Web), and pick coordinates within 1 km of PUP Main Campus.
+- **Shared Design System:** Consistent PUP Maroon & Gold visual tokens (`docs/DESIGN_SYSTEM.md`), with a responsive desktop top nav and mobile bottom nav on the Web app.
 
 ---
 
@@ -30,7 +41,7 @@ This repository contains two implementations of the same application:
 ├── Assets/html/pup_map.html        # Leaflet + OpenStreetMap PUP campus map
 ├── data/                           # Seeded JSON data & place images (copied on build)
 ├── Exceptions/                     # Custom storage & user exceptions
-├── Json/                           # System.Text.Json options & Java date converter
+├── Json/                           # System.Text.Json options & date converter
 ├── Services/                       # Auth, session, ratings, image helper, event bus
 ├── Storage/                        # JSON file storage interfaces & implementations
 ├── UI/                             # Toast notifications & IAdminAware contract
@@ -39,26 +50,18 @@ This repository contains two implementations of the same application:
 ├── IskolarsSaanTayo.Web/            # Blazor WebAssembly Standalone app (net10.0 + Tailwind CSS v4)
 ├── IskolarsSaanTayo.Tests/          # xUnit unit tests (Validation, Json, Storage, Models, Supabase, Web)
 ├── supabase/                       # Supabase schema migrations, RLS/RPCs, storage, seed.sql & README
+├── docs/                           # Design system, frozen feature specs, ADRs, and review logs
 ├── scripts/                        # Utility & CI/Vercel build scripts (vercel-build.sh, seed helper)
 ├── vercel.json                     # Vercel SPA rewrites, security headers & build config
 ├── .github/workflows/ci.yml        # GitHub Actions CI (Windows build/test + Linux web publish)
-├── CSHARP_REWRITE_PLAN.md          # JavaFX-to-WPF rewrite plan & mapping
-├── README.md                       # This guide
-└── hellofx/                        # Read-only legacy JavaFX reference app
-    ├── .vscode/                    # VS Code Java launch & library config
-    ├── data/                       # Original JSON data & place images
-    ├── lib/                        # Bundled JARs (gson-2.13.1.jar + JavaFX JARs*)
-    ├── src/                        # Java source, FXML views, CSS, and pup_map.html
-    └── hihihoho/                   # Unused legacy scratch/backup folder (ignore)
+└── README.md                       # This guide
 ```
-
-*\*`hellofx/lib/` does not include JavaFX native runtime libraries — see the [Legacy JavaFX section](#running-the-legacy-javafx-app-hellofx--reference-implementation) below.*
 
 ---
 
-## Quick Start: Running the Primary C# / WPF App (`IskolarsSaanTayo`)
+## Quick Start: WPF Desktop App (`IskolarsSaanTayo`)
 
-> **Operating System Requirement:** **Windows 10 (1809+) or Windows 11 only.** The project targets `net10.0-windows` and uses WPF and Microsoft Edge WebView2. (To run on macOS or Linux, use the [legacy JavaFX app](#running-the-legacy-javafx-app-hellofx--reference-implementation) instead.)
+> **Operating System Requirement:** **Windows 10 (1809+) or Windows 11 only.** The WPF project targets `net10.0-windows` and uses WPF and Microsoft Edge WebView2. For macOS, Linux, or mobile browsers, use the [Web App (`IskolarsSaanTayo.Web`)](#web-app-iskolarssaantayoweb--blazor-webassembly) instead.
 
 ### Step 1 — Install Prerequisites (Starting from Zero)
 
@@ -186,6 +189,8 @@ Run the Blazor WebAssembly dev server from the repository root:
 dotnet run --project IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj
 ```
 
+During build, MSBuild automatically runs `npm install` (if `node_modules` is absent) and `npm run css:build` inside `IskolarsSaanTayo.Web/` to generate `wwwroot/css/app.min.css`. For live Tailwind CSS rebuilding while editing styles, run `npm run css:watch` inside `IskolarsSaanTayo.Web/`.
+
 Publish a Release static bundle into `dist/`:
 
 ```powershell
@@ -223,20 +228,35 @@ The repository is pre-configured for Vercel via `vercel.json` and `scripts/verce
 
 ---
 
+## Testing & Continuous Integration
+
+Run the full xUnit test suite from the repository root:
+
+```powershell
+dotnet test IskolarsSaanTayo.slnx
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests with two jobs:
+- **`build-and-test-windows`:** Restores `IskolarsSaanTayo.slnx`, builds Debug and Release configurations, and runs `dotnet test IskolarsSaanTayo.slnx`.
+- **`verify-web-publish-linux`:** Runs `scripts/vercel-build.sh`, verifies the published `dist/wwwroot` bundle and generated `appsettings.json`, and checks that the tracked `IskolarsSaanTayo.Web/wwwroot/appsettings.json` remains untouched.
+
+---
+
 ## Logging In & Seeded Test Accounts
 
-Both implementations share the same JSON schema and pre-seeded accounts in `data/users/` and `data/admins/admins.json`.
+- **WPF Desktop App:** Uses the pre-seeded local JSON accounts in `data/users/` and `data/admins/admins.json` listed below.
+- **Web App:** Authenticates against Supabase Auth (`public.profiles`) and verifies admin access codes server-side via `private.app_secrets` (see [`supabase/README.md`](supabase/README.md)).
 
-### User Accounts (`User` → `Log In`)
+### User Accounts (`User` → `Log In`) — WPF Desktop App
 
 | Username | Password | Email | Source File |
 | --- | --- | --- | --- |
 | `user1` | `1234` | `user1@gmail.com` | `data/users/u.json` |
 | `sdgdgs` | `12345` | `mathew@gimali.com` | `data/users/s.json` |
 
-### Admin Accounts (`Admin`)
+### Admin Accounts (`Admin`) — WPF Desktop App
 
-All admin logins require the exact uppercase Admin Code: **`ISKOLAR`**
+All WPF desktop admin logins require the exact uppercase Admin Code: **`ISKOLAR`**
 
 | Username | Password | Admin Code | Email |
 | --- | --- | --- | --- |
@@ -246,92 +266,12 @@ All admin logins require the exact uppercase Admin Code: **`ISKOLAR`**
 | `admin4` | `adminpass4` | `ISKOLAR` | `admin4@example.com` |
 | `admin5` | `adminpass5` | `ISKOLAR` | `admin5@example.com` |
 
-### New User Sign-Up Validation Rules
+### New User Sign-Up Validation Rules (Shared via `IskolarsSaanTayo.Core`)
 
 When registering a new student account (`User` → `Sign Up`):
 - **Username:** 3–8 characters, lowercase letters and digits only (`a-z`, `0-9`), must start with a letter, and cannot start with `admin`. (Input is trimmed and lowercased automatically.)
 - **Password:** at least 4 characters after trimming whitespace.
 - **Email:** no spaces, exactly one `@` (not the first character), a `.` at least two characters after `@`, and cannot end with `.`.
-
----
-
-## Running the Legacy JavaFX App (`hellofx`) — Reference Implementation
-
-Follow this section only if you want to run the original JavaFX version (cross-platform on Windows, macOS, and Linux).
-
-### Step 1 — Install Prerequisites
-
-1. **JDK 25 (Java 25 LTS)**
-   - **Windows (`winget`):**
-     ```powershell
-     winget install EclipseAdoptium.Temurin.25.JDK
-     ```
-   - **All platforms (manual download):**
-     Download JDK 25 from Eclipse Temurin (https://adoptium.net/) or Oracle (https://www.oracle.com/java/technologies/downloads/#java25).
-   - Verify both commands report version `25`:
-     ```powershell
-     java -version
-     javac -version
-     ```
-
-2. **JavaFX SDK 25.0.1** *(matching your OS and CPU architecture)*
-   - Download **JavaFX SDK 25.0.1** from Gluon OpenJFX: https://gluonhq.com/products/javafx/
-   - Extract it somewhere easy to reference, for example:
-     - Windows: `C:\javafx-sdk-25.0.1`
-     - macOS / Linux: `~/javafx-sdk-25.0.1`
-   - **Important:** Although `hellofx/lib/` contains the JavaFX `.jar` files and `gson-2.13.1.jar`, it does **not** contain the platform-specific native libraries (`.dll` files on Windows, `.so` on Linux, `.dylib` on macOS). Always pass the `lib` folder from your downloaded full JavaFX SDK 25.0.1 to `--module-path`.
-   - `gson-2.13.1.jar` is already bundled at `hellofx/lib/gson-2.13.1.jar`, so no Maven or Gradle install is needed.
-
-### Step 2 — Compile and Run via CLI
-
-> **Important:** Run these commands from **inside `hellofx/`** (`cd hellofx`). The Java storage services resolve `data/` relative to the current working directory.
-
-#### Windows (PowerShell)
-
-Replace `C:\path\to\javafx-sdk-25.0.1\lib` with your extracted JavaFX SDK `lib` path:
-
-```powershell
-cd hellofx
-$JAVAFX_LIB = "C:\path\to\javafx-sdk-25.0.1\lib"
-
-if (Test-Path bin) { Remove-Item -Recurse -Force bin }
-New-Item -ItemType Directory -Path bin | Out-Null
-
-$sources = (Get-ChildItem -Path src -Recurse -Filter *.java).FullName
-javac --module-path $JAVAFX_LIB --add-modules javafx.controls,javafx.fxml,javafx.web -cp "lib/gson-2.13.1.jar" -d bin $sources
-
-Copy-Item -Path src\view -Destination bin\view -Recurse
-
-java --module-path $JAVAFX_LIB --add-modules javafx.controls,javafx.fxml,javafx.web -cp "bin;lib/gson-2.13.1.jar" hellofx.Main
-```
-
-#### macOS / Linux (bash / zsh)
-
-Replace `/path/to/javafx-sdk-25.0.1/lib` with your extracted JavaFX SDK `lib` path:
-
-```bash
-cd hellofx
-JAVAFX_LIB="/path/to/javafx-sdk-25.0.1/lib"
-
-rm -rf bin && mkdir -p bin
-find src -name "*.java" > sources.txt
-javac --module-path "$JAVAFX_LIB" --add-modules javafx.controls,javafx.fxml,javafx.web -cp "lib/gson-2.13.1.jar" -d bin @sources.txt
-rm sources.txt
-cp -r src/view bin/view
-
-java --module-path "$JAVAFX_LIB" --add-modules javafx.controls,javafx.fxml,javafx.web -cp "bin:lib/gson-2.13.1.jar" hellofx.Main
-```
-
-*(Note the classpath separator difference: `;` on Windows, `:` on macOS/Linux.)*
-
-### Alternative — Running `hellofx` in VS Code
-
-1. Install the **Extension Pack for Java** (`vscjava.vscode-java-pack`).
-2. Open the **`hellofx/`** folder directly as the workspace in VS Code.
-3. Update the hardcoded machine-specific paths (`C:\CODING-UTILX\javafx-sdk-25.0.1\lib`) in:
-   - `hellofx/.vscode/launch.json` — update `--module-path` inside `vmArgs` to point to your local JavaFX SDK `lib` folder.
-   - `hellofx/.vscode/settings.json` — update each `javafx-*.jar` / `jdk.jsobject.jar` / `jfx.*.jar` path under `java.project.referencedLibraries` to your local JavaFX SDK `lib` folder, and change the Gson path to `"lib/gson-2.13.1.jar"`.
-4. Press `F5` and choose the **Launch App** configuration.
 
 ---
 
@@ -341,9 +281,19 @@ java --module-path "$JAVAFX_LIB" --add-modules javafx.controls,javafx.fxml,javaf
 | --- | --- | --- |
 | `'dotnet' is not recognized` or `NETSDK1045: The current .NET SDK does not support targeting .NET 10.0` | .NET 10 SDK is missing or your terminal has an older `PATH` | Install the **.NET 10 SDK**, close and reopen your terminal, and verify `dotnet --version` prints `10.x.x`. |
 | Visual Studio cannot open `IskolarsSaanTayo.slnx` | Visual Studio is older than 2022 `17.13` | Upgrade to VS 2022 `17.13+` / VS 2026, open `IskolarsSaanTayo.csproj` directly, or run via `dotnet` CLI. |
-| `NU1301` or NuGet restore failure | No internet/proxy access to NuGet feed | Verify connectivity to `https://api.nuget.org/v3/index.json` so `Microsoft.Web.WebView2` can restore. |
-| **Map** tab is blank in `IskolarsSaanTayo` | Missing WebView2 Runtime or no internet access | Install **Microsoft Edge WebView2 Runtime** (`winget install Microsoft.EdgeWebView2Runtime`) and verify internet access to `unpkg.com` and `tile.openstreetmap.org`. |
-| `Error: JavaFX runtime components are missing` or `UnsatisfiedLinkError` in `hellofx` | `--module-path` is missing or points to `hellofx/lib` (no native binaries) | Download the full **JavaFX SDK 25.0.1** for your OS/architecture and point `--module-path` to its `lib` folder. |
-| `hellofx` shows no places or rejects seeded logins | Launched from the wrong working directory | `cd` into `hellofx/` before running `java ... hellofx.Main`. |
-| Admin login shows `"Invalid admin code"` | Wrong or lowercase admin code | Enter **`ISKOLAR`** in exact uppercase. |
-| Changes made in `IskolarsSaanTayo` disappeared after cleaning | `dotnet clean` removes `bin/`, where runtime JSON copies live | This is expected — runtime data is stored in `bin/<Configuration>/net10.0-windows/data/`, while `data/` holds the seed files. |
+| `NU1301` or NuGet restore failure | No internet/proxy access to NuGet feed | Verify connectivity to `https://api.nuget.org/v3/index.json` so packages can restore. |
+| **Map** tab is blank in `IskolarsSaanTayo` (WPF) | Missing WebView2 Runtime or no internet access | Install **Microsoft Edge WebView2 Runtime** (`winget install Microsoft.EdgeWebView2Runtime`) and verify internet access to `unpkg.com` and `tile.openstreetmap.org`. |
+| Tailwind CSS build fails (`npm` not found) | Node.js / npm is missing from `PATH` | Install **Node.js 22+** and npm, reopen your terminal, and rebuild. |
+| Web app shows Supabase not configured warning | Missing local `appsettings.Development.json` | Create `IskolarsSaanTayo.Web/wwwroot/appsettings.Development.json` with `Supabase:Url` and `Supabase:AnonKey`. |
+| Web Map page shows fallback state | Missing or restricted Google Maps API key | Configure `GoogleMaps:ApiKey` in `appsettings.Development.json` (or Vercel env vars) and verify HTTP referrer restrictions. |
+| WPF Admin login shows `"Invalid admin code"` | Wrong or lowercase admin code | Enter **`ISKOLAR`** in exact uppercase. |
+| Changes made in `IskolarsSaanTayo` (WPF) disappeared after cleaning | `dotnet clean` removes `bin/`, where runtime JSON copies live | This is expected — runtime data is stored in `bin/<Configuration>/net10.0-windows/data/`, while `data/` holds the seed files. |
+
+---
+
+## Additional Documentation
+
+- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Shared visual tokens, typography, pill styles, and accessibility baseline.
+- [`supabase/README.md`](supabase/README.md) — Supabase migrations, RLS/RPC setup, admin code rotation, and JSON seed import.
+- [`docs/adr/`](docs/adr/) — Architecture Decision Records (`ADR-001` through `ADR-005`).
+- [`docs/specs/`](docs/specs/) — Frozen feature specifications (`FEAT-001` through `FEAT-011`).
