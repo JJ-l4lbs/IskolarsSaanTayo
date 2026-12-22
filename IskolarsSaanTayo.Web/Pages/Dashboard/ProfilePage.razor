@@ -1,0 +1,61 @@
+@page "/profile"
+
+<PageTitle>Profile — Iskolar's Saan Tayo?</PageTitle>
+
+<AuthorizeView>
+    <Authorized Context="authState">
+        <section aria-labelledby="profile-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
+            <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Your account</p>
+            <h1 id="profile-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary">Profile</h1>
+
+            <dl class="mt-6 grid gap-4 sm:grid-cols-2">
+                <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Name</dt>
+                    <dd class="mt-1 font-semibold text-ink-primary">@GetClaim(authState.User, ClaimTypes.Name)</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Display name</dt>
+                    <dd class="mt-1 font-semibold text-ink-primary">@GetClaim(authState.User, "display_name")</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Email</dt>
+                    <dd class="mt-1 break-all font-semibold text-ink-primary">@GetClaim(authState.User, ClaimTypes.Email)</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Role</dt>
+                    <dd class="mt-1">
+                        <span class="inline-flex rounded-full bg-pup-gold px-3 py-1 text-sm font-bold text-ink-primary">@GetRole(authState.User)</span>
+                    </dd>
+                </div>
+            </dl>
+
+            <p class="mt-8 rounded-[var(--radius-card)] bg-surface-muted p-4 text-sm leading-6 text-ink-secondary">
+                Saved Places and My Reviews tabs are coming soon.
+            </p>
+        </section>
+    </Authorized>
+    <NotAuthorized>
+        <section aria-labelledby="profile-guest-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
+            <h1 id="profile-guest-heading" class="font-display text-2xl font-extrabold text-ink-primary">Sign in to view your profile</h1>
+            <p class="mt-2 text-sm leading-6 text-ink-secondary">Sign in to see your account details, saved places, and reviews.</p>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <a href="/auth/user"
+                   class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Sign In
+                </a>
+                <a href="/auth"
+                   class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Choose Account Type
+                </a>
+            </div>
+        </section>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private static string GetClaim(ClaimsPrincipal user, string claimType) =>
+        string.IsNullOrWhiteSpace(user.FindFirst(claimType)?.Value) ? "—" : user.FindFirst(claimType)!.Value;
+
+    private static string GetRole(ClaimsPrincipal user) =>
+        user.FindFirst(ClaimTypes.Role)?.Value ?? "user";
+}

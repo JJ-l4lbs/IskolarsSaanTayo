@@ -1,0 +1,71 @@
+@inject ISupabaseAuthService AuthService
+@inject IToastService ToastService
+@inject NavigationManager Navigation
+
+<header class="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 bg-pup-maroon px-4 text-white shadow-card lg:hidden">
+    <a href="/" class="inline-flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pup-gold font-display text-[10px] font-extrabold text-pup-maroon" aria-hidden="true">PUP</span>
+        <span class="truncate font-display text-sm font-extrabold">Iskolar's Saan Tayo?</span>
+    </a>
+
+    <AuthorizeView>
+        <Authorized Context="authState">
+            <div class="flex shrink-0 items-center gap-1.5">
+                <span class="max-w-[120px] truncate rounded-full bg-pup-gold px-2.5 py-1.5 text-xs font-semibold text-ink-primary">
+                    @GetDisplayLabel(authState.User)
+                </span>
+                <button type="button"
+                        @onclick="SignOutAsync"
+                        disabled="@_isSigningOut"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-white/40 bg-white/15 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon disabled:cursor-not-allowed disabled:opacity-60">
+                    @(_isSigningOut ? "Logging out..." : "Log out")
+                </button>
+            </div>
+        </Authorized>
+        <NotAuthorized>
+            <a href="/auth"
+               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold px-3 py-2 text-xs font-bold text-ink-primary transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+                Sign In
+            </a>
+        </NotAuthorized>
+    </AuthorizeView>
+</header>
+
+@code {
+    private bool _isSigningOut;
+
+    private static string GetDisplayLabel(ClaimsPrincipal user)
+    {
+        string? displayName = user.FindFirst("display_name")?.Value;
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            return displayName;
+        }
+
+        return string.IsNullOrWhiteSpace(user.Identity?.Name) ? "Signed in" : user.Identity.Name;
+    }
+
+    private async Task SignOutAsync()
+    {
+        if (_isSigningOut)
+        {
+            return;
+        }
+
+        _isSigningOut = true;
+        try
+        {
+            await AuthService.SignOutAsync();
+            ToastService.ShowSuccess("You have been logged out.");
+            Navigation.NavigateTo("/");
+        }
+        catch
+        {
+            ToastService.ShowError("Unable to log out. Please try again.");
+        }
+        finally
+        {
+            _isSigningOut = false;
+        }
+    }
+}

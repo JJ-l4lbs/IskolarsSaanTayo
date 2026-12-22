@@ -1,0 +1,139 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject ISupabaseAuthService AuthService
+@inject IToastService ToastService
+
+<header class="sticky top-0 z-40 hidden h-16 bg-pup-maroon text-white shadow-card lg:block">
+    <div class="mx-auto flex h-full w-full max-w-7xl items-center gap-5 px-6">
+        <a href="/" class="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+            <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-pup-gold font-display text-sm font-extrabold text-pup-maroon" aria-hidden="true">PUP</span>
+            <span class="font-display text-sm font-extrabold text-white">Iskolar's Saan Tayo?</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex h-full flex-1 items-center gap-1">
+            <a href="/" aria-current="@(IsMapActive ? "page" : null)" class="@GetNavClass(IsMapActive)">Map</a>
+            <a href="/browse" aria-current="@(IsBrowseActive ? "page" : null)" class="@GetNavClass(IsBrowseActive)">Browse</a>
+            <a href="/rankings" aria-current="@(IsRankingsActive ? "page" : null)" class="@GetNavClass(IsRankingsActive)">Rankings</a>
+            <a href="/profile" aria-current="@(IsProfileActive ? "page" : null)" class="@GetNavClass(IsProfileActive)">Profile</a>
+        </nav>
+
+        <AuthorizeView Roles="admin">
+            <Authorized>
+                <button type="button"
+                        @onclick="ToggleAdmin"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold-warm px-4 py-2 text-sm font-bold text-ink-primary transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+                    @(_isAdminRoute ? "Close Admin" : "Admin Panel")
+                </button>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView>
+            <Authorized Context="authState">
+                <span class="inline-flex min-h-[40px] max-w-56 items-center gap-2 truncate rounded-full bg-pup-gold px-3.5 py-1.5 text-sm font-semibold text-ink-primary">
+                    <span class="truncate">@GetDisplayLabel(authState.User)</span>
+                    @if (authState.User.IsInRole("admin"))
+                    {
+                        <span class="shrink-0 rounded-full bg-pup-maroon px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Admin</span>
+                    }
+                </span>
+                <button type="button"
+                        @onclick="SignOutAsync"
+                        disabled="@_isSigningOut"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-white/40 bg-white/15 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon disabled:cursor-not-allowed disabled:opacity-60">
+                    @(_isSigningOut ? "Logging out..." : "Log out")
+                </button>
+            </Authorized>
+            <NotAuthorized>
+                <a href="/auth"
+                   class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold px-4 py-2 text-sm font-bold text-ink-primary transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+                    Sign In
+                </a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</header>
+
+@code {
+    private string _currentPath = string.Empty;
+    private bool _isSigningOut;
+
+    private bool IsMapActive => _currentPath.Length == 0 || _currentPath.Equals("map", StringComparison.OrdinalIgnoreCase);
+    private bool IsBrowseActive => _currentPath.Equals("browse", StringComparison.OrdinalIgnoreCase);
+    private bool IsRankingsActive => _currentPath.Equals("rankings", StringComparison.OrdinalIgnoreCase);
+    private bool IsProfileActive => _currentPath.Equals("profile", StringComparison.OrdinalIgnoreCase);
+    private bool _isAdminRoute => _currentPath.Equals("admin", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        UpdateCurrentPath();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private static string GetNavClass(bool isActive) =>
+        isActive
+            ? "inline-flex min-h-[44px] cursor-pointer items-center border-b-2 border-pup-gold bg-white/20 px-3 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon"
+            : "inline-flex min-h-[44px] cursor-pointer items-center rounded-md px-3 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon";
+
+    private static string GetDisplayLabel(ClaimsPrincipal user)
+    {
+        string? displayName = user.FindFirst("display_name")?.Value;
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            return displayName;
+        }
+
+        return string.IsNullOrWhiteSpace(user.Identity?.Name) ? "Signed in" : user.Identity.Name;
+    }
+
+    private void ToggleAdmin() => Navigation.NavigateTo(_isAdminRoute ? "/" : "/admin");
+
+    private async Task SignOutAsync()
+    {
+        if (_isSigningOut)
+        {
+            return;
+        }
+
+        _isSigningOut = true;
+        try
+        {
+            await AuthService.SignOutAsync();
+            ToastService.ShowSuccess("You have been logged out.");
+            Navigation.NavigateTo("/");
+        }
+        catch
+        {
+            ToastService.ShowError("Unable to log out. Please try again.");
+        }
+        finally
+        {
+            _isSigningOut = false;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(() =>
+        {
+            UpdateCurrentPath();
+            StateHasChanged();
+        });
+    }
+
+    private void UpdateCurrentPath()
+    {
+        string relativePath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        int queryIndex = relativePath.IndexOfAny(['?', '#']);
+        if (queryIndex >= 0)
+        {
+            relativePath = relativePath[..queryIndex];
+        }
+
+        _currentPath = relativePath.Trim('/');
+    }
+}

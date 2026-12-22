@@ -1,0 +1,24 @@
+@page "/"
+@page "/map"
+
+<PageTitle>Explore Map — Iskolar's Saan Tayo?</PageTitle>
+
+<section aria-labelledby="map-heading" class="space-y-6">
+    <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
+        <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">PUP Main Campus Guide</p>
+        <h1 id="map-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Find your next campus spot</h1>
+        <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
+            Explore places around PUP Main Campus. The interactive Google Map is coming soon.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a href="/browse"
+               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Browse Places
+            </a>
+            <a href="/rankings"
+               class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                View Rankings
+            </a>
+        </div>
+    </div>
+</section>
