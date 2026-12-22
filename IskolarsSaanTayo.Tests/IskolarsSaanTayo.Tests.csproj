@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\IskolarsSaanTayo.csproj" />
+    <ProjectReference Include="..\IskolarsSaanTayo.Core\IskolarsSaanTayo.Core.csproj" />
   </ItemGroup>
 
 </Project>

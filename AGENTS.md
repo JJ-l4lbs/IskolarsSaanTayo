@@ -14,12 +14,11 @@
 ## Directory Map
 - `App.xaml(.cs)`, `MainWindow.xaml(.cs)` — WPF entry point, shared resources, and main window shell
 - `Views/` — XAML views (`Auth/`, `Dashboard/`, `Styles/`)
-- `IskolarsSaanTayo.Tests/` — xUnit unit tests (`Validation/`, `Json/`, `Storage/`)
-- `Models/` — Domain models (`Admin`, `User`, `Place`, `PlaceRating`, `UserProfile`)
+- `IskolarsSaanTayo.Core/` — Shared `net10.0` domain library (`Models/`, `Validation/`, `Constants/`)
+- `IskolarsSaanTayo.Tests/` — xUnit unit tests (`Validation/`, `Json/`, `Storage/`, `Models/`)
 - `Services/` — Auth, session, ratings, image utilities, and `PlaceDataNotifier`
 - `Storage/` — JSON file storage interfaces and `Impl/` implementations
 - `Json/` — `System.Text.Json` options and custom date converter
-- `Validation/` — Input validators (email, password, username)
 - `Exceptions/` — Custom storage and user exceptions
 - `UI/` — UI helpers (`Toast`, `IAdminAware`)
 - `Assets/html/` — Interactive PUP campus map (`pup_map.html`, Leaflet + OSM)
