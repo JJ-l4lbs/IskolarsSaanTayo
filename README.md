@@ -4,16 +4,18 @@ A desktop guide for **Polytechnic University of the Philippines (PUP)** students
 
 This repository contains two implementations of the same application:
 
-- **`IskolarsSaanTayo/` (Primary — C# / .NET 10 WPF):** The main Windows desktop app, opened via `IskolarsSaanTayo.slnx`.
+- **WPF Desktop App (`IskolarsSaanTayo.csproj` — C# / .NET 10 WPF):** The Windows desktop app, opened via `IskolarsSaanTayo.slnx`.
+- **Web App (`IskolarsSaanTayo.Web/` — .NET 10 Blazor WebAssembly + Tailwind CSS v4):** Cross-platform web companion backed by Supabase and Google Maps JS, deployable to Vercel.
 - **`hellofx/` (Legacy Reference — Java 25 / JavaFX 25.0.1):** The original JavaFX implementation kept as a read-only reference. (`hellofx/hihihoho/` is an unused legacy scratch folder and should be ignored.)
 - **`CSHARP_REWRITE_PLAN.md`:** Architecture and 1-to-1 JavaFX-to-WPF rewrite mapping notes.
 
 ### Key Things to Know Upfront
 
-- **No database server or `.env` file required.** All data (users, admins, profiles, places, ratings, and place images) is stored locally as JSON files and image assets under `data/`.
+- **WPF Desktop App:** No database server or `.env` file required. All data (users, admins, profiles, places, ratings, and place images) is stored locally as JSON files and image assets under `data/`.
+- **Web App:** Connects to Supabase (Auth, Postgres, Storage) and optionally Google Maps JS via runtime `appsettings` configuration.
 - **Internet access is required** for:
-  - Restoring the `Microsoft.Web.WebView2` NuGet package on the first build of `IskolarsSaanTayo`.
-  - Loading the interactive campus map at runtime (`pup_map.html` loads Leaflet `1.9.4` from `unpkg.com` and map tiles from OpenStreetMap).
+  - Restoring NuGet packages (e.g., `Microsoft.Web.WebView2`) and npm packages (for Tailwind CSS in `IskolarsSaanTayo.Web/`).
+  - Loading the interactive campus map at runtime (`pup_map.html` in WPF; Google Maps JS in the web app).
 
 ---
 
@@ -21,23 +23,27 @@ This repository contains two implementations of the same application:
 
 ```text
 .
-├── IskolarsSaanTayo.slnx           # .NET XML solution file (primary app)
+├── IskolarsSaanTayo.slnx           # .NET XML solution file
+├── IskolarsSaanTayo.csproj         # WPF desktop app (net10.0-windows, UseWPF=true, WebView2)
+├── App.xaml(.cs)                   # WPF application entry & shared styles
+├── MainWindow.xaml(.cs)            # WPF window shell & navigation host
+├── Assets/html/pup_map.html        # Leaflet + OpenStreetMap PUP campus map
+├── data/                           # Seeded JSON data & place images (copied on build)
+├── Exceptions/                     # Custom storage & user exceptions
+├── Json/                           # System.Text.Json options & Java date converter
+├── Services/                       # Auth, session, ratings, image helper, event bus
+├── Storage/                        # JSON file storage interfaces & implementations
+├── UI/                             # Toast notifications & IAdminAware contract
+├── Views/                          # XAML Auth, Dashboard, and style dictionaries
+├── IskolarsSaanTayo.Core/           # Shared net10.0 domain library (Models, Validation, Constants)
+├── IskolarsSaanTayo.Web/            # Blazor WebAssembly Standalone app (net10.0 + Tailwind CSS v4)
+├── IskolarsSaanTayo.Tests/          # xUnit unit tests (Validation, Json, Storage, Models, Supabase, Web)
+├── supabase/                       # Supabase schema migrations, RLS/RPCs, storage, seed.sql & README
+├── scripts/                        # Utility & CI/Vercel build scripts (vercel-build.sh, seed helper)
+├── vercel.json                     # Vercel SPA rewrites, security headers & build config
+├── .github/workflows/ci.yml        # GitHub Actions CI (Windows build/test + Linux web publish)
 ├── CSHARP_REWRITE_PLAN.md          # JavaFX-to-WPF rewrite plan & mapping
 ├── README.md                       # This guide
-├── IskolarsSaanTayo/               # Primary C# / .NET 10 WPF application
-│   ├── IskolarsSaanTayo.csproj     # net10.0-windows, UseWPF=true, WebView2
-│   ├── App.xaml(.cs)               # Application entry & shared styles
-│   ├── MainWindow.xaml(.cs)        # Window shell & navigation host
-│   ├── Assets/html/pup_map.html    # Leaflet + OpenStreetMap PUP campus map
-│   ├── data/                       # Seeded JSON data & place images (copied on build)
-│   ├── Exceptions/                 # Custom storage & user exceptions
-│   ├── Json/                       # System.Text.Json options & Java date converter
-│   ├── Models/                     # Data models (Admin, User, Place, Rating, Profile)
-│   ├── Services/                   # Auth, session, ratings, image helper, event bus
-│   ├── Storage/                    # JSON file storage interfaces & implementations
-│   ├── UI/                         # Toast notifications & IAdminAware contract
-│   ├── Validation/                 # Username, password, and email validators
-│   └── Views/                      # XAML Auth, Dashboard, and style dictionaries
 └── hellofx/                        # Read-only legacy JavaFX reference app
     ├── .vscode/                    # VS Code Java launch & library config
     ├── data/                       # Original JSON data & place images
@@ -84,7 +90,7 @@ This repository contains two implementations of the same application:
    - *Note:* If WebView2 Runtime is absent, the app still launches and works, except the Map tab stays blank.
 
 4. **IDE *(Optional — not required if using the CLI)***
-   - **Visual Studio 2022 (17.13+) or Visual Studio 2026** with the **.NET desktop development** workload. *(Older Visual Studio releases cannot open `.slnx` solution files; open `IskolarsSaanTayo/IskolarsSaanTayo.csproj` directly or use the `dotnet` CLI.)*
+   - **Visual Studio 2022 (17.13+) or Visual Studio 2026** with the **.NET desktop development** workload. *(Older Visual Studio releases cannot open `.slnx` solution files; open `IskolarsSaanTayo.csproj` directly or use the `dotnet` CLI.)*
    - **VS Code** with the **C# Dev Kit** extension.
    - **JetBrains Rider**.
 
@@ -95,12 +101,12 @@ Open PowerShell in the **repository root** (the folder containing `IskolarsSaanT
 ```powershell
 dotnet restore IskolarsSaanTayo.slnx
 dotnet build IskolarsSaanTayo.slnx
-dotnet run --project IskolarsSaanTayo/IskolarsSaanTayo.csproj
+dotnet run --project IskolarsSaanTayo.csproj
 ```
 
 What happens automatically:
 - `dotnet restore` downloads `Microsoft.Web.WebView2` (`1.0.4402.50`) from NuGet.
-- `dotnet build` compiles the WPF app and copies `IskolarsSaanTayo/data/` and `IskolarsSaanTayo/Assets/html/` into the build output directory.
+- `dotnet build` compiles the WPF app and copies `data/` and `Assets/html/` into the build output directory.
 - `dotnet run` launches the **Iskolar's Saan Tayo?** login window (`420x720`, maximizes upon login).
 
 To produce a Release build executable without immediately launching it:
@@ -110,7 +116,7 @@ dotnet build IskolarsSaanTayo.slnx -c Release
 ```
 
 The compiled executable is written to:
-`IskolarsSaanTayo\bin\Release\net10.0-windows\IskolarsSaanTayo.exe`
+`bin\Release\net10.0-windows\IskolarsSaanTayo.exe`
 
 ### Alternative — Running in Visual Studio or VS Code
 
@@ -121,25 +127,99 @@ The compiled executable is written to:
 - **VS Code:**
   1. Open the repository root folder.
   2. Install the **C# Dev Kit** extension.
-  3. Run `dotnet run --project IskolarsSaanTayo/IskolarsSaanTayo.csproj` from the integrated terminal, or launch the project using the C# Dev Kit **Run** button.
+  3. Run `dotnet run --project IskolarsSaanTayo.csproj` from the integrated terminal, or launch the project using the C# Dev Kit **Run** button.
 
 ### How Runtime Data Persistence Works
 
 `IskolarsSaanTayo` resolves its JSON storage and images relative to `AppContext.BaseDirectory`:
 
 ```text
-IskolarsSaanTayo/bin/<Configuration>/net10.0-windows/data/
+bin/<Configuration>/net10.0-windows/data/
 ```
 
-During build, `<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>` copies the seeded files from `IskolarsSaanTayo/data/` into the `bin/` output folder:
+During build, `<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>` copies the seeded files from `data/` into the `bin/` output folder:
 
 - Any changes you make while running the app (new user signups, added/edited/deleted places, ratings, saved places, uploaded images) are saved inside `bin/<Configuration>/net10.0-windows/data/`.
-- Your source seed files in `IskolarsSaanTayo/data/` remain untouched.
+- Your source seed files in `data/` remain untouched.
 - To reset runtime data back to the initial seeded state, run:
   ```powershell
   dotnet clean IskolarsSaanTayo.slnx
   ```
-  (or delete `IskolarsSaanTayo/bin/`), then build and run again.
+  (or delete `bin/`), then build and run again.
+
+---
+
+## Web App (`IskolarsSaanTayo.Web` — Blazor WebAssembly)
+
+The web companion is a .NET 10 Blazor WebAssembly Standalone app styled with Tailwind CSS v4, backed by Supabase and Google Maps JS.
+
+### Prerequisites
+
+- **.NET 10 SDK** (`10.0.401` or later)
+- **Node.js 22+** and **npm** (used to build `IskolarsSaanTayo.Web/wwwroot/css/app.min.css` via `@tailwindcss/cli`)
+
+### Local Configuration
+
+1. Set up your Supabase project and database schema by following [`supabase/README.md`](supabase/README.md).
+2. Create `IskolarsSaanTayo.Web/wwwroot/appsettings.Development.json` (gitignored) with your public client configuration:
+
+   ```json
+   {
+     "Supabase": {
+       "Url": "https://your-project-ref.supabase.co",
+       "AnonKey": "your-supabase-anon-key"
+     },
+     "GoogleMaps": {
+       "ApiKey": "your-google-maps-browser-api-key",
+       "MapId": "your-optional-map-id"
+     }
+   }
+   ```
+
+   > Never commit secrets or `SUPABASE_SERVICE_ROLE_KEY` into `IskolarsSaanTayo.Web/wwwroot/appsettings.json`. The tracked `appsettings.json` must remain an empty placeholder.
+
+### Run Locally & Publish
+
+Run the Blazor WebAssembly dev server from the repository root:
+
+```powershell
+dotnet run --project IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj
+```
+
+Publish a Release static bundle into `dist/`:
+
+```powershell
+dotnet publish IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj -c Release -o dist
+```
+
+---
+
+## Deploying to Vercel
+
+The repository is pre-configured for Vercel via `vercel.json` and `scripts/vercel-build.sh`.
+
+1. **Connect the repository in Vercel:**
+   - Import the repository in the Vercel Dashboard.
+   - Vercel reads `vercel.json` automatically, runs `bash scripts/vercel-build.sh`, and serves `dist/wwwroot` with SPA fallback rewrites (`_framework/*` excluded) and security/cache headers.
+   - `scripts/vercel-build.sh` installs the .NET 10 SDK on the Linux build container if needed, builds the Tailwind CSS v4 bundle, publishes `IskolarsSaanTayo.Web`, writes `dist/wwwroot/appsettings.json` from environment variables (without modifying tracked `IskolarsSaanTayo.Web/wwwroot/appsettings.json`), and removes stale `.br`/`.gz` copies of `appsettings.json`.
+
+2. **Configure Vercel Environment Variables:**
+
+   | Variable | Required | Description |
+   | --- | --- | --- |
+   | `SUPABASE_URL` | Yes | Your Supabase project URL (`https://<ref>.supabase.co`). |
+   | `SUPABASE_ANON_KEY` | Yes | Your Supabase public `anon` key. |
+   | `GOOGLE_MAPS_API_KEY` | Optional | Browser-restricted Google Maps JavaScript API key (renders a fallback state if omitted). |
+   | `GOOGLE_MAPS_MAP_ID` | Optional | Google Maps Vector Map ID for Advanced Markers. |
+
+   > **Security Warning:** **NEVER** add `SUPABASE_SERVICE_ROLE_KEY` to Vercel environment variables for this app or anywhere in Blazor WebAssembly. All client-side configuration in `appsettings.json` is publicly downloadable by browsers.
+
+3. **Restrict Your Google Maps API Key (Google Cloud Console):**
+   - Under **API restrictions**, restrict the key to **Maps JavaScript API** only.
+   - Under **Application restrictions → Websites (HTTP referrers)**, allowlist only your origins:
+     - `https://<your-custom-domain>/*`
+     - `https://*.vercel.app/*`
+     - `http://localhost:*/*` *(for local development)*
 
 ---
 
@@ -260,10 +340,10 @@ java --module-path "$JAVAFX_LIB" --add-modules javafx.controls,javafx.fxml,javaf
 | Symptom / Error | Cause | Fix |
 | --- | --- | --- |
 | `'dotnet' is not recognized` or `NETSDK1045: The current .NET SDK does not support targeting .NET 10.0` | .NET 10 SDK is missing or your terminal has an older `PATH` | Install the **.NET 10 SDK**, close and reopen your terminal, and verify `dotnet --version` prints `10.x.x`. |
-| Visual Studio cannot open `IskolarsSaanTayo.slnx` | Visual Studio is older than 2022 `17.13` | Upgrade to VS 2022 `17.13+` / VS 2026, open `IskolarsSaanTayo/IskolarsSaanTayo.csproj` directly, or run via `dotnet` CLI. |
+| Visual Studio cannot open `IskolarsSaanTayo.slnx` | Visual Studio is older than 2022 `17.13` | Upgrade to VS 2022 `17.13+` / VS 2026, open `IskolarsSaanTayo.csproj` directly, or run via `dotnet` CLI. |
 | `NU1301` or NuGet restore failure | No internet/proxy access to NuGet feed | Verify connectivity to `https://api.nuget.org/v3/index.json` so `Microsoft.Web.WebView2` can restore. |
 | **Map** tab is blank in `IskolarsSaanTayo` | Missing WebView2 Runtime or no internet access | Install **Microsoft Edge WebView2 Runtime** (`winget install Microsoft.EdgeWebView2Runtime`) and verify internet access to `unpkg.com` and `tile.openstreetmap.org`. |
 | `Error: JavaFX runtime components are missing` or `UnsatisfiedLinkError` in `hellofx` | `--module-path` is missing or points to `hellofx/lib` (no native binaries) | Download the full **JavaFX SDK 25.0.1** for your OS/architecture and point `--module-path` to its `lib` folder. |
 | `hellofx` shows no places or rejects seeded logins | Launched from the wrong working directory | `cd` into `hellofx/` before running `java ... hellofx.Main`. |
 | Admin login shows `"Invalid admin code"` | Wrong or lowercase admin code | Enter **`ISKOLAR`** in exact uppercase. |
-| Changes made in `IskolarsSaanTayo` disappeared after cleaning | `dotnet clean` removes `bin/`, where runtime JSON copies live | This is expected — runtime data is stored in `bin/<Configuration>/net10.0-windows/data/`, while `IskolarsSaanTayo/data/` holds the seed files. |
+| Changes made in `IskolarsSaanTayo` disappeared after cleaning | `dotnet clean` removes `bin/`, where runtime JSON copies live | This is expected — runtime data is stored in `bin/<Configuration>/net10.0-windows/data/`, while `data/` holds the seed files. |
