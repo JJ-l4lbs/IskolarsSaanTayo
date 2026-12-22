@@ -23,6 +23,9 @@ const IMPORT_LIBRARY_POLL_MS = 25;
 /** elementId -> { map, dotNetRef, anchorMarker, markers, listeners } */
 const instances = new Map();
 
+/** elementId -> { map, circle, anchorMarker, pickerMarker, dotNetRef, listeners } */
+const pickerInstances = new Map();
+
 /** Singleton so navigating away and back never double-loads the Google script. */
 let loaderPromise = null;
 
@@ -358,4 +361,199 @@ export function focusElement(element) {
     if (element instanceof HTMLElement) {
         element.focus({ preventScroll: true });
     }
+}
+
+function createPickerPin() {
+    const pin = document.createElement("div");
+    pin.setAttribute("aria-hidden", "true");
+    applyStyles(pin, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "30px",
+        height: "30px",
+        borderRadius: "9999px",
+        border: "3px solid #FFFFFF",
+        backgroundColor: CAMPUS_ANCHOR_COLOR,
+        boxShadow: `0 0 0 3px ${CAMPUS_BADGE_COLOR}, 0 4px 10px rgba(0, 0, 0, 0.35)`,
+        cursor: "grab"
+    });
+
+    const dot = document.createElement("span");
+    applyStyles(dot, {
+        width: "10px",
+        height: "10px",
+        borderRadius: "9999px",
+        backgroundColor: CAMPUS_BADGE_COLOR
+    });
+    pin.appendChild(dot);
+
+    return pin;
+}
+
+function extractLatLng(position) {
+    if (!position) {
+        return null;
+    }
+
+    const lat = typeof position.lat === "function" ? position.lat() : Number(position.lat);
+    const lng = typeof position.lng === "function" ? position.lng() : Number(position.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return null;
+    }
+
+    return { lat, lng };
+}
+
+/**
+ * Initializes an interactive 1 km location picker map on the element with a
+ * non-clickable radius circle around PUP Main Campus and a draggable marker.
+ */
+export async function initLocationPicker(
+    elementId,
+    apiKey,
+    mapId,
+    campusLat,
+    campusLng,
+    initialLat,
+    initialLng,
+    radiusMeters,
+    zoom,
+    dotNetRef
+) {
+    const element = document.getElementById(elementId);
+    if (!element) {
+        throw new Error(`Location picker container "${elementId}" was not found.`);
+    }
+
+    await loadGoogleMaps(apiKey);
+
+    const [maps, marker] = await Promise.all([
+        google.maps.importLibrary("maps"),
+        google.maps.importLibrary("marker")
+    ]);
+
+    if (pickerInstances.has(elementId)) {
+        disposeLocationPicker(elementId);
+    }
+
+    const campusCenter = { lat: Number(campusLat), lng: Number(campusLng) };
+    const initialCenter = { lat: Number(initialLat), lng: Number(initialLng) };
+
+    const map = new maps.Map(element, {
+        mapId,
+        center: initialCenter,
+        zoom: Number(zoom),
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false
+    });
+
+    const circle = new google.maps.Circle({
+        map,
+        center: campusCenter,
+        radius: Number(radiusMeters),
+        strokeColor: "#8B0000",
+        strokeOpacity: 0.75,
+        strokeWeight: 2,
+        fillColor: "#8B0000",
+        fillOpacity: 0.08,
+        clickable: false
+    });
+
+    const anchorMarker = new marker.AdvancedMarkerElement({
+        map,
+        position: campusCenter,
+        title: "PUP Main Campus",
+        zIndex: CAMPUS_ANCHOR_Z_INDEX,
+        content: createCampusBadge()
+    });
+
+    const pickerMarker = new marker.AdvancedMarkerElement({
+        map,
+        position: initialCenter,
+        title: "Selected Place Location",
+        gmpDraggable: true,
+        zIndex: SELECTED_PIN_Z_INDEX,
+        content: createPickerPin()
+    });
+
+    const listeners = [];
+
+    const mapClickListener = map.addListener("click", (event) => {
+        const coords = extractLatLng(event?.latLng);
+        if (!coords) {
+            return;
+        }
+
+        pickerMarker.position = coords;
+        void dotNetRef.invokeMethodAsync("OnLocationPicked", coords.lat, coords.lng);
+    });
+    listeners.push(mapClickListener);
+
+    const dragEndListener = pickerMarker.addListener("dragend", () => {
+        const coords = extractLatLng(pickerMarker.position);
+        if (!coords) {
+            return;
+        }
+
+        void dotNetRef.invokeMethodAsync("OnLocationPicked", coords.lat, coords.lng);
+    });
+    listeners.push(dragEndListener);
+
+    pickerInstances.set(elementId, {
+        map,
+        circle,
+        anchorMarker,
+        pickerMarker,
+        dotNetRef,
+        listeners
+    });
+}
+
+/** Moves the location picker marker and optionally pans the map. */
+export function setPickerPosition(elementId, lat, lng, panTo = true) {
+    const instance = pickerInstances.get(elementId);
+    if (!instance) {
+        return;
+    }
+
+    const nextLat = Number(lat);
+    const nextLng = Number(lng);
+    if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng)) {
+        return;
+    }
+
+    const nextPosition = { lat: nextLat, lng: nextLng };
+    instance.pickerMarker.position = nextPosition;
+    if (panTo) {
+        instance.map.panTo(nextPosition);
+    }
+}
+
+/** Removes listeners and marker/circle references for a location picker map. */
+export function disposeLocationPicker(elementId) {
+    const instance = pickerInstances.get(elementId);
+    if (!instance) {
+        return;
+    }
+
+    for (const listener of instance.listeners) {
+        try {
+            listener?.remove?.();
+        } catch {
+            // Listener may already be detached.
+        }
+    }
+
+    if (window.google?.maps?.event) {
+        google.maps.event.clearInstanceListeners(instance.pickerMarker);
+        google.maps.event.clearInstanceListeners(instance.map);
+    }
+
+    instance.circle.setMap(null);
+    instance.anchorMarker.map = null;
+    instance.pickerMarker.map = null;
+    instance.listeners.length = 0;
+    pickerInstances.delete(elementId);
 }

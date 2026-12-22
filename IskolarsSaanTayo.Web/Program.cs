@@ -1,4 +1,5 @@
 using IskolarsSaanTayo.Web;
+using IskolarsSaanTayo.Web.Services.Admin;
 using IskolarsSaanTayo.Web.Services.Auth;
 using IskolarsSaanTayo.Web.Services.Map;
 using IskolarsSaanTayo.Web.Services.Places;
@@ -29,6 +30,7 @@ GoogleMapsOptions googleMapsOptions = new()
 };
 
 builder.Services.AddSingleton(googleMapsOptions);
+builder.Services.AddScoped<IAdminPlaceService, SupabaseAdminPlaceService>();
 builder.Services.AddScoped<IPlaceService, SupabasePlaceService>();
 builder.Services.AddScoped<IProfileService, SupabaseProfileService>();
 builder.Services.AddScoped<IRatingService, SupabaseRatingService>();
