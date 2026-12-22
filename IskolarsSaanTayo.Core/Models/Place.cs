@@ -18,6 +18,10 @@ public class Place
     public bool AcceptsCash { get; set; }
     public bool AcceptsOnlinePayment { get; set; }
 
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string Address { get; set; } = string.Empty;
+
     public Place()
     {
     }
@@ -95,5 +99,12 @@ public class Place
         HasCharging = hasCharging;
         AcceptsCash = acceptsCash;
         AcceptsOnlinePayment = acceptsOnlinePayment;
+    }
+
+    public void UpdateLocation(double? latitude, double? longitude, string? address)
+    {
+        Latitude = latitude;
+        Longitude = longitude;
+        Address = address ?? string.Empty;
     }
 }
