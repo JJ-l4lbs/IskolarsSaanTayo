@@ -1,20 +1,205 @@
 @page "/admin"
+@using System.Globalization
+@inject IPlaceService PlaceService
+@inject IAdminPlaceService AdminPlaceService
+@inject IToastService ToastService
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Admin Panel — Iskolar's Saan Tayo?</PageTitle>
 
 <AuthorizeView Roles="admin">
     <Authorized>
-        <section aria-labelledby="admin-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
-            <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Administration</p>
-            <h1 id="admin-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary">Admin Panel</h1>
-            <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
-                Place and listing management tools are coming soon.
-            </p>
-            <a href="/"
-               class="mt-6 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
-                Back to Map
-            </a>
-        </section>
+        @if (_isFormOpen)
+        {
+            <AdminPlaceForm Place="_editingPlace"
+                            OnSaved="HandlePlaceSavedAsync"
+                            OnCancelled="HandleFormCancelled" />
+        }
+        else
+        {
+            <section aria-labelledby="admin-heading"
+                     class="overflow-hidden rounded-[var(--radius-card)] border border-black/10 bg-surface-card shadow-card">
+                <div class="flex flex-wrap items-center justify-between gap-4 bg-pup-maroon px-6 py-5 text-white">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-pup-gold">Administration</p>
+                        <h1 id="admin-heading" class="mt-1 font-display text-2xl font-extrabold sm:text-3xl">
+                            Admin Panel
+                        </h1>
+                        <p class="mt-1 text-sm text-white/85">
+                            @_places.Count @(_places.Count == 1 ? "place" : "places") listed around PUP Main Campus
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            @onclick="OpenAddForm"
+                            class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold-warm px-5 py-2.5 text-sm font-bold text-ink-primary shadow-card transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+                        + Add New Place
+                    </button>
+                </div>
+
+                <!-- Search & Category Filter Bar -->
+                <div class="border-b border-black/10 bg-cream-card/60 px-6 py-4">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="w-full lg:max-w-md">
+                            <label for="admin-place-search" class="sr-only">Search places</label>
+                            <input id="admin-place-search"
+                                   type="search"
+                                   @bind="_searchQuery"
+                                   @bind:event="oninput"
+                                   placeholder="Search places by name, address..."
+                                   class="min-h-[44px] w-full rounded-[var(--radius-pill)] border border-black/15 bg-white px-4 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2" />
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter places by category">
+                            <button type="button"
+                                    @onclick="() => SelectCategory(PlaceFilterHelper.AllCategories)"
+                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 @CategoryChipClass(PlaceFilterHelper.AllCategories)">
+                                All
+                            </button>
+                            @foreach (string category in PlaceConstants.Categories)
+                            {
+                                <button type="button"
+                                        @onclick="() => SelectCategory(category)"
+                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 @CategoryChipClass(category)">
+                                    @category
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Area -->
+                <div class="p-6">
+                    @if (_isLoading)
+                    {
+                        <div class="flex flex-col items-center justify-center py-12 text-center" role="status" aria-live="polite">
+                            <span class="h-8 w-8 animate-spin rounded-full border-4 border-pup-maroon/20 border-t-pup-maroon" aria-hidden="true"></span>
+                            <p class="mt-3 text-sm font-medium text-ink-secondary">Loading places...</p>
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(_loadError))
+                    {
+                        <div role="alert" class="rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-6 text-center">
+                            <p class="text-sm font-semibold text-danger">@_loadError</p>
+                            <button type="button"
+                                    @onclick="LoadPlacesAsync"
+                                    class="mt-4 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Retry
+                            </button>
+                        </div>
+                    }
+                    else if (_places.Count == 0)
+                    {
+                        <div class="rounded-[var(--radius-card)] border border-dashed border-black/15 bg-surface-muted/40 p-10 text-center">
+                            <h2 class="font-display text-lg font-bold text-ink-primary">No places yet</h2>
+                            <p class="mt-1.5 text-sm text-ink-secondary">
+                                Add the first hangout, study nook, or food spot near PUP Main Campus.
+                            </p>
+                            <button type="button"
+                                    @onclick="OpenAddForm"
+                                    class="mt-5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold-warm px-5 py-2.5 text-sm font-bold text-ink-primary transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Add First Place
+                            </button>
+                        </div>
+                    }
+                    else if (FilteredPlaces.Count == 0)
+                    {
+                        <div class="rounded-[var(--radius-card)] border border-dashed border-black/15 bg-surface-muted/40 p-10 text-center">
+                            <h2 class="font-display text-lg font-bold text-ink-primary">No matching places</h2>
+                            <p class="mt-1.5 text-sm text-ink-secondary">
+                                Try adjusting your search query or category filter.
+                            </p>
+                            <button type="button"
+                                    @onclick="ClearFilters"
+                                    class="mt-5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-pup-maroon transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Clear filters
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="space-y-4">
+                            @foreach (PlaceSummary place in FilteredPlaces)
+                            {
+                                bool isPendingDelete = string.Equals(_pendingDeletePlaceId, place.PlaceId, StringComparison.Ordinal);
+
+                                <article class="flex flex-col gap-4 rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="flex min-w-0 items-start gap-4">
+                                        @if (!string.IsNullOrWhiteSpace(place.PhotoUrl))
+                                        {
+                                            <img src="@place.PhotoUrl"
+                                                 alt="@place.Name"
+                                                 class="h-20 w-20 shrink-0 rounded-[var(--radius-pill)] border border-black/10 object-cover" />
+                                        }
+                                        else
+                                        {
+                                            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card text-xs font-bold text-pup-maroon">
+                                                No Photo
+                                            </div>
+                                        }
+
+                                        <div class="min-w-0 space-y-1.5">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h2 class="font-display text-base font-bold text-ink-primary">
+                                                    @place.Name
+                                                </h2>
+                                                <span class="rounded-[var(--radius-badge)] border border-cream-border bg-cream-card px-2.5 py-0.5 text-xs font-semibold text-pup-maroon">
+                                                    @place.Category
+                                                </span>
+                                            </div>
+
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <PillTag Text="@place.Budget" Kind="@PillTag.KindBudget" />
+                                                <PillTag Text="@place.VenueType" Kind="@PillTag.KindVenueType" />
+                                            </div>
+
+                                            <p class="truncate text-xs text-ink-secondary">
+                                                @(!string.IsNullOrWhiteSpace(place.Address)
+                                                    ? place.Address
+                                                    : place.HasValidCoordinates
+                                                        ? string.Format(CultureInfo.InvariantCulture, "{0:F4}, {1:F4}", place.Latitude, place.Longitude)
+                                                        : "No address provided")
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                        @if (isPendingDelete)
+                                        {
+                                            <button type="button"
+                                                    @onclick="() => ConfirmDeleteAsync(place)"
+                                                    disabled="@_isDeleting"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-danger px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                                                @(_isDeleting ? "Deleting..." : "Confirm Delete")
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="CancelDelete"
+                                                    disabled="@_isDeleting"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/15 bg-white px-4 py-2 text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                                                Cancel
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    @onclick="() => OpenEditForm(place)"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-4 py-2 text-xs font-semibold text-pup-maroon transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                Edit
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="() => RequestDelete(place.PlaceId)"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-danger/30 bg-danger-bg px-4 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                Delete
+                                            </button>
+                                        }
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        }
     </Authorized>
     <NotAuthorized>
         <section aria-labelledby="admin-denied-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
@@ -33,3 +218,159 @@
         </section>
     </NotAuthorized>
 </AuthorizeView>
+
+@code {
+    private readonly List<PlaceSummary> _places = new();
+    private bool _isLoading = true;
+    private string _loadError = string.Empty;
+    private string _searchQuery = string.Empty;
+    private string _selectedCategory = PlaceFilterHelper.AllCategories;
+
+    private bool _isFormOpen;
+    private PlaceSummary? _editingPlace;
+    private string? _pendingDeletePlaceId;
+    private bool _isDeleting;
+
+    private IReadOnlyList<PlaceSummary> FilteredPlaces =>
+        PlaceFilterHelper.Filter(_places, _searchQuery, _selectedCategory);
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.IsInRole("admin"))
+        {
+            await LoadPlacesAsync();
+        }
+        else
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadPlacesAsync()
+    {
+        _isLoading = true;
+        _loadError = string.Empty;
+        StateHasChanged();
+
+        PlaceLoadResult result = await PlaceService.GetPlacesAsync();
+        if (result.IsSuccess)
+        {
+            _places.Clear();
+            _places.AddRange(result.Places);
+        }
+        else
+        {
+            _loadError = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                ? "Unable to load places right now."
+                : result.ErrorMessage;
+        }
+
+        _isLoading = false;
+    }
+
+    private void SelectCategory(string category)
+    {
+        _selectedCategory = category;
+        _pendingDeletePlaceId = null;
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _selectedCategory = PlaceFilterHelper.AllCategories;
+    }
+
+    private string CategoryChipClass(string category) =>
+        string.Equals(_selectedCategory, category, StringComparison.OrdinalIgnoreCase)
+            ? "border-pup-maroon bg-pup-maroon text-white"
+            : "border-black/15 bg-white text-ink-primary hover:bg-cream-card";
+
+    private void OpenAddForm()
+    {
+        _editingPlace = null;
+        _pendingDeletePlaceId = null;
+        _isFormOpen = true;
+    }
+
+    private void OpenEditForm(PlaceSummary place)
+    {
+        _editingPlace = place;
+        _pendingDeletePlaceId = null;
+        _isFormOpen = true;
+    }
+
+    private void HandleFormCancelled()
+    {
+        _isFormOpen = false;
+        _editingPlace = null;
+    }
+
+    private Task HandlePlaceSavedAsync(PlaceSummary savedPlace)
+    {
+        bool wasEdit = _editingPlace is not null;
+        int existingIndex = _places.FindIndex(p => string.Equals(p.PlaceId, savedPlace.PlaceId, StringComparison.Ordinal));
+
+        if (existingIndex >= 0)
+        {
+            PlaceSummary existing = _places[existingIndex];
+            _places[existingIndex] = savedPlace with
+            {
+                AverageRating = existing.AverageRating,
+                ReviewCount = existing.ReviewCount
+            };
+        }
+        else
+        {
+            _places.Add(savedPlace);
+        }
+
+        _places.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        _isFormOpen = false;
+        _editingPlace = null;
+
+        ToastService.ShowSuccess(wasEdit ? "Place updated!" : "Place added!");
+        return Task.CompletedTask;
+    }
+
+    private void RequestDelete(string placeId)
+    {
+        _pendingDeletePlaceId = placeId;
+    }
+
+    private void CancelDelete()
+    {
+        _pendingDeletePlaceId = null;
+    }
+
+    private async Task ConfirmDeleteAsync(PlaceSummary place)
+    {
+        if (_isDeleting)
+        {
+            return;
+        }
+
+        _isDeleting = true;
+        StateHasChanged();
+
+        try
+        {
+            AdminPlaceDeleteResult result = await AdminPlaceService.DeletePlaceAsync(place.PlaceId);
+            if (!result.IsSuccess)
+            {
+                ToastService.ShowError(string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Unable to delete place."
+                    : result.ErrorMessage);
+                return;
+            }
+
+            _places.RemoveAll(p => string.Equals(p.PlaceId, place.PlaceId, StringComparison.Ordinal));
+            _pendingDeletePlaceId = null;
+            ToastService.ShowSuccess("Place deleted.");
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}
