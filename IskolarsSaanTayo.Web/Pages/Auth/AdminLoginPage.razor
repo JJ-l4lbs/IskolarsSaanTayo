@@ -17,6 +17,17 @@
         <h1 id="admin-auth-heading" class="font-display text-2xl font-extrabold text-ink-primary">Admin Sign In</h1>
     </div>
 
+    <div class="space-y-1.5 rounded-lg border border-warning/30 bg-warning-bg p-3.5 text-sm text-warning" role="note" aria-label="Demo notice">
+        <p class="font-semibold">Demo Notice</p>
+        <p>
+            This admin login page is for demo purposes only. In the real web app, this page should be inaccessible and only accessible via authorized premade accounts.
+        </p>
+        <p class="pt-0.5 text-xs">
+            <span class="font-semibold">Demo Admin Key:</span>
+            <code class="ml-1 select-all rounded bg-warning/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-primary">3kCvRbN3KzmsDj9ZWERjr7ai</code>
+        </p>
+    </div>
+
     @if (!AuthService.IsConfigured)
     {
         <div class="rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning" role="alert">
