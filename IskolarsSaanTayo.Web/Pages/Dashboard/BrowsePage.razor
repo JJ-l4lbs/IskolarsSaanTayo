@@ -1,11 +1,718 @@
 @page "/browse"
+@implements IDisposable
+@inject IPlaceService PlaceService
+@inject ISavedPlaceService SavedPlaceService
+@inject IToastService ToastService
+@inject NavigationManager Navigation
 
 <PageTitle>Browse Places — Iskolar's Saan Tayo?</PageTitle>
 
-<section aria-labelledby="browse-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
-    <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Discover nearby</p>
-    <h1 id="browse-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Browse places</h1>
-    <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
-        Place search, campus-friendly filters, and student ratings are coming soon.
-    </p>
+@{
+    RenderFragment<string> searchField = id => @<div class="relative">
+            <label for="@id" class="sr-only">Search places</label>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path stroke-linecap="round" d="m16 16 4.5 4.5" />
+            </svg>
+            <input id="@id"
+                   type="text"
+                   value="@_searchQuery"
+                   @oninput="OnSearchInput"
+                   placeholder="Search places..."
+                   autocomplete="off"
+                   spellcheck="false"
+                   class="block min-h-[44px] w-full rounded-[var(--radius-pill)] border border-black/10 bg-surface-card py-2 pl-10 pr-11 text-sm text-ink-primary shadow-card placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2" />
+            @if (!string.IsNullOrEmpty(_searchQuery))
+            {
+                <button type="button"
+                        @onclick="ClearSearch"
+                        aria-label="Clear search"
+                        class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-[var(--radius-pill)] text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
+                        <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            }
+        </div>;
+
+    RenderFragment categoryChips = @<div class="flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:pb-0" role="group" aria-label="Filter by category">
+            @foreach (string category in CategoryOptions)
+            {
+                bool isSelected = string.Equals(_selectedCategory, category, StringComparison.OrdinalIgnoreCase);
+                string option = category;
+                <button type="button"
+                        @onclick="() => SelectCategory(option)"
+                        aria-pressed="@(isSelected ? "true" : "false")"
+                        class="@GetChipClass(isSelected)">
+                    @category
+                </button>
+            }
+        </div>;
+
+    RenderFragment toggleFilters = @<div class="flex flex-wrap gap-2" role="group" aria-label="Filter by features">
+            <button type="button" @onclick="ToggleWifi" aria-pressed="@(_requireWifi ? "true" : "false")" class="@GetToggleClass(_requireWifi)">Wi-Fi</button>
+            <button type="button" @onclick="ToggleCharging" aria-pressed="@(_requireCharging ? "true" : "false")" class="@GetToggleClass(_requireCharging)">Charging</button>
+            <button type="button" @onclick="ToggleCash" aria-pressed="@(_requireCash ? "true" : "false")" class="@GetToggleClass(_requireCash)">Cash</button>
+            <button type="button" @onclick="ToggleOnlinePayment" aria-pressed="@(_requireOnlinePayment ? "true" : "false")" class="@GetToggleClass(_requireOnlinePayment)">Online</button>
+            <button type="button" @onclick="ToggleSavedOnly" aria-pressed="@(_savedOnly ? "true" : "false")" class="@GetToggleClass(_savedOnly)">Saved</button>
+        </div>;
+}
+
+<section aria-labelledby="browse-heading" class="space-y-4">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Discover nearby</p>
+            <h1 id="browse-heading" class="mt-1 font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Browse places</h1>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-sm font-semibold text-ink-secondary" aria-live="polite">@PlacesCountText</span>
+            <div class="hidden items-center gap-2 lg:flex">
+                <label for="sort-select-desktop" class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sort</label>
+                <select id="sort-select-desktop"
+                        value="@_sortBy"
+                        @onchange="OnSortChanged"
+                        class="min-h-[44px] cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-sm font-semibold text-ink-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    @foreach ((PlaceSortOption value, string label) in SortOptions)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+
+    @* Desktop sticky filter and sort bar *@
+    <div class="hidden rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-4 shadow-card lg:sticky lg:top-4 lg:z-20 lg:block">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="min-w-[220px] flex-1">
+                @{ RenderFragment desktopSearch = searchField("browse-search-desktop"); }
+                @desktopSearch
+            </div>
+            @categoryChips
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <label for="budget-filter-desktop" class="sr-only">Filter by budget</label>
+            <select id="budget-filter-desktop"
+                    value="@_selectedBudget"
+                    @onchange="OnBudgetChanged"
+                    class="min-h-[44px] cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-xs font-semibold text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                <option value="All">Budget: All</option>
+                @foreach (string budget in PlaceConstants.Budgets)
+                {
+                    <option value="@budget">@budget</option>
+                }
+            </select>
+            <label for="venue-filter-desktop" class="sr-only">Filter by venue type</label>
+            <select id="venue-filter-desktop"
+                    value="@_selectedVenueType"
+                    @onchange="OnVenueTypeChanged"
+                    class="min-h-[44px] cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-xs font-semibold text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                <option value="All">Venue: All</option>
+                @foreach (string venueType in PlaceConstants.VenueTypes)
+                {
+                    <option value="@venueType">@venueType</option>
+                }
+            </select>
+            @toggleFilters
+            <button type="button"
+                    @onclick="ClearFilters"
+                    disabled="@(!HasAnyFilters)"
+                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-4 py-2 text-xs font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Clear
+            </button>
+        </div>
+    </div>
+
+    @* Mobile search, horizontal category chips, collapsible filters, and sort *@
+    <div class="space-y-3 lg:hidden">
+        @{ RenderFragment mobileSearch = searchField("browse-search-mobile"); }
+        @mobileSearch
+        @categoryChips
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button"
+                    @onclick="ToggleMobileFilters"
+                    aria-expanded="@(_showMobileFilters ? "true" : "false")"
+                    aria-controls="browse-mobile-filters"
+                    class="@GetMobileFiltersButtonClass(_showMobileFilters || AdvancedFilterCount > 0)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M7 12h10M10 18h4" />
+                </svg>
+                Filters (@AdvancedFilterCount)
+            </button>
+            <div class="ml-auto flex items-center gap-2">
+                <label for="sort-select-mobile" class="sr-only">Sort places</label>
+                <select id="sort-select-mobile"
+                        value="@_sortBy"
+                        @onchange="OnSortChanged"
+                        class="min-h-[44px] cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-xs font-semibold text-ink-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    @foreach ((PlaceSortOption value, string label) in SortOptions)
+                    {
+                        <option value="@value">@label</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        @if (_showMobileFilters)
+        {
+            <div id="browse-mobile-filters" class="space-y-3 rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-4 shadow-card">
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <div>
+                        <label for="budget-filter-mobile" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-muted">Budget</label>
+                        <select id="budget-filter-mobile"
+                                value="@_selectedBudget"
+                                @onchange="OnBudgetChanged"
+                                class="min-h-[44px] w-full cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-sm font-semibold text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                            <option value="All">All budgets</option>
+                            @foreach (string budget in PlaceConstants.Budgets)
+                            {
+                                <option value="@budget">@budget</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="venue-filter-mobile" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-muted">Venue type</label>
+                        <select id="venue-filter-mobile"
+                                value="@_selectedVenueType"
+                                @onchange="OnVenueTypeChanged"
+                                class="min-h-[44px] w-full cursor-pointer rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-sm font-semibold text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                            <option value="All">All venues</option>
+                            @foreach (string venueType in PlaceConstants.VenueTypes)
+                            {
+                                <option value="@venueType">@venueType</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                @toggleFilters
+                <button type="button"
+                        @onclick="ClearFilters"
+                        disabled="@(!HasAnyFilters)"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-4 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Clear filters
+                </button>
+            </div>
+        }
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" role="status" aria-live="polite">
+            <span class="sr-only">Loading places near PUP...</span>
+            @for (int index = 0; index < 8; index++)
+            {
+                <div class="animate-pulse overflow-hidden rounded-[var(--radius-card)] border border-black/10 bg-surface-card shadow-card" aria-hidden="true">
+                    <div class="aspect-video w-full bg-surface-muted"></div>
+                    <div class="space-y-2 p-4">
+                        <div class="h-4 w-2/3 rounded bg-surface-muted"></div>
+                        <div class="h-3 w-1/2 rounded bg-surface-muted"></div>
+                        <div class="h-3 w-full rounded bg-surface-muted"></div>
+                        <div class="h-5 w-1/3 rounded-full bg-surface-muted"></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else if (!_loadSucceeded)
+    {
+        <div class="@GetBannerClass()" role="alert">
+            <p class="font-semibold">@(_result?.FailureReason == PlaceLoadFailureReason.NotConfigured ? "Places are not configured" : "Unable to load places")</p>
+            <p class="mt-1 leading-6">@(_result?.ErrorMessage ?? "Please try again.")</p>
+            <button type="button"
+                    @onclick="RetryLoadAsync"
+                    class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Retry
+            </button>
+        </div>
+    }
+    else if (_places.Count == 0)
+    {
+        <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 text-center shadow-card">
+            <p class="font-display text-base font-extrabold text-ink-primary">No places near PUP yet</p>
+            <p class="mt-1 text-sm leading-6 text-ink-secondary">Check back soon for student-friendly spots around campus.</p>
+        </div>
+    }
+    else if (_filteredPlaces.Count == 0)
+    {
+        <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 text-center shadow-card">
+            <p class="font-display text-base font-extrabold text-ink-primary">No places match your filters</p>
+            <p class="mt-1 text-sm leading-6 text-ink-secondary">Try a different search, category, or feature filter.</p>
+            <button type="button"
+                    @onclick="ClearFilters"
+                    class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-4 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Clear filters
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            @foreach (PlaceSummary place in _filteredPlaces)
+            {
+                <PlaceCard @key="place.PlaceId"
+                           Place="@place"
+                           IsSaved="@_savedPlaceIds.Contains(place.PlaceId)"
+                           IsBookmarkBusy="@_bookmarkBusyIds.Contains(place.PlaceId)"
+                           OnSelect="SelectPlace"
+                           OnToggleBookmark="ToggleBookmarkAsync" />
+            }
+        </div>
+    }
 </section>
+
+@if (SelectedPlace is not null)
+{
+    PlaceSummary selectedPlace = SelectedPlace;
+    <PlaceDetailsDrawer Place="@selectedPlace"
+                        IsSaved="@_savedPlaceIds.Contains(selectedPlace.PlaceId)"
+                        IsBookmarkBusy="@_bookmarkBusyIds.Contains(selectedPlace.PlaceId)"
+                        OnClose="CloseDrawer"
+                        OnToggleBookmark="ToggleSelectedPlaceBookmarkAsync"
+                        OnRatingSummaryChanged="HandleRatingSummaryChanged" />
+}
+
+@code {
+    private static readonly string[] CategoryOptions = [PlaceFilterHelper.AllCategories, .. PlaceConstants.Categories];
+
+    private static readonly (PlaceSortOption Value, string Label)[] SortOptions =
+    [
+        (PlaceSortOption.NameAsc, "Name (A–Z)"),
+        (PlaceSortOption.HighestRated, "Highest Rated"),
+        (PlaceSortOption.MostReviewed, "Most Reviewed"),
+        (PlaceSortOption.NearestToPup, "Nearest to PUP")
+    ];
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly HashSet<string> _savedPlaceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _bookmarkBusyIds = new(StringComparer.Ordinal);
+
+    private bool _isLoading = true;
+    private bool _loadSucceeded;
+    private PlaceLoadResult? _result;
+    private IReadOnlyList<PlaceSummary> _places = Array.Empty<PlaceSummary>();
+    private IReadOnlyList<PlaceSummary> _filteredPlaces = Array.Empty<PlaceSummary>();
+    private string _searchQuery = string.Empty;
+    private string _selectedCategory = PlaceFilterHelper.AllCategories;
+    private string _selectedBudget = "All";
+    private string _selectedVenueType = "All";
+    private bool _requireWifi;
+    private bool _requireCharging;
+    private bool _requireCash;
+    private bool _requireOnlinePayment;
+    private bool _savedOnly;
+    private PlaceSortOption _sortBy = PlaceSortOption.NameAsc;
+    private bool _showMobileFilters;
+    private string? _selectedPlaceId;
+    private string? _missingPlaceIdNotified;
+    private bool _hasLoaded;
+    private bool _disposed;
+
+    [SupplyParameterFromQuery(Name = "placeId")]
+    public string? PlaceId { get; set; }
+
+    private PlaceSummary? SelectedPlace =>
+        _selectedPlaceId is null
+            ? null
+            : _places.FirstOrDefault(place => string.Equals(place.PlaceId, _selectedPlaceId, StringComparison.Ordinal));
+
+    private int AdvancedFilterCount
+    {
+        get
+        {
+            int count = 0;
+            if (IsAdvancedValueActive(_selectedBudget))
+            {
+                count++;
+            }
+
+            if (IsAdvancedValueActive(_selectedVenueType))
+            {
+                count++;
+            }
+
+            if (_requireWifi)
+            {
+                count++;
+            }
+
+            if (_requireCharging)
+            {
+                count++;
+            }
+
+            if (_requireCash)
+            {
+                count++;
+            }
+
+            if (_requireOnlinePayment)
+            {
+                count++;
+            }
+
+            if (_savedOnly)
+            {
+                count++;
+            }
+
+            return count;
+        }
+    }
+
+    private bool HasAnyFilters =>
+        !string.IsNullOrWhiteSpace(_searchQuery)
+        || PlaceFilterHelper.IsCategoryFilterActive(_selectedCategory)
+        || AdvancedFilterCount > 0;
+
+    private string PlacesCountText
+    {
+        get
+        {
+            if (_isLoading || !_loadSucceeded)
+            {
+                return string.Empty;
+            }
+
+            bool hasFilters = HasAnyFilters;
+            if (hasFilters)
+            {
+                return $"{_filteredPlaces.Count} of {_places.Count} places";
+            }
+
+            return _filteredPlaces.Count == 1 ? "1 place" : $"{_filteredPlaces.Count} places";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_hasLoaded && _loadSucceeded)
+        {
+            ApplyDeepLink();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        _loadSucceeded = false;
+
+        try
+        {
+            PlaceLoadResult result = await PlaceService.GetPlacesAsync(_cts.Token);
+            _result = result;
+            _places = result.Places;
+            _loadSucceeded = result.IsSuccess;
+
+            if (result.IsSuccess && SavedPlaceService.IsConfigured)
+            {
+                SavedPlacesLoadResult savedResult = await SavedPlaceService.GetSavedPlaceIdsAsync(_cts.Token);
+                if (savedResult.IsSuccess)
+                {
+                    _savedPlaceIds.Clear();
+                    foreach (string placeId in savedResult.SavedPlaceIds)
+                    {
+                        _savedPlaceIds.Add(placeId);
+                    }
+                }
+            }
+
+            _hasLoaded = true;
+            ApplyFilters();
+
+            if (_loadSucceeded)
+            {
+                ApplyDeepLink();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was disposed mid-load.
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private Task RetryLoadAsync() => LoadDataAsync();
+
+    private void ApplyFilters()
+    {
+        PlaceFilterCriteria criteria = new()
+        {
+            SearchQuery = _searchQuery,
+            Category = _selectedCategory,
+            Budget = _selectedBudget,
+            VenueType = _selectedVenueType,
+            RequireWifi = _requireWifi,
+            RequireCharging = _requireCharging,
+            RequireCash = _requireCash,
+            RequireOnlinePayment = _requireOnlinePayment,
+            SavedOnly = _savedOnly,
+            SavedPlaceIds = _savedPlaceIds,
+            SortBy = _sortBy
+        };
+
+        _filteredPlaces = PlaceFilterHelper.FilterAndSort(_places, criteria);
+    }
+
+    private void ApplyDeepLink()
+    {
+        if (string.IsNullOrWhiteSpace(PlaceId))
+        {
+            return;
+        }
+
+        string requestedId = PlaceId.Trim();
+        PlaceSummary? match = _places.FirstOrDefault(place =>
+            string.Equals(place.PlaceId, requestedId, StringComparison.Ordinal));
+
+        if (match is not null)
+        {
+            _selectedPlaceId = match.PlaceId;
+            _missingPlaceIdNotified = null;
+            return;
+        }
+
+        if (!string.Equals(_missingPlaceIdNotified, requestedId, StringComparison.Ordinal))
+        {
+            _missingPlaceIdNotified = requestedId;
+            ToastService.ShowWarning("That place could not be found.");
+        }
+    }
+
+    private void OnSearchInput(ChangeEventArgs args)
+    {
+        _searchQuery = args.Value?.ToString() ?? string.Empty;
+        ApplyFilters();
+    }
+
+    private void ClearSearch()
+    {
+        _searchQuery = string.Empty;
+        ApplyFilters();
+    }
+
+    private void SelectCategory(string category)
+    {
+        _selectedCategory = category;
+        ApplyFilters();
+    }
+
+    private void OnBudgetChanged(ChangeEventArgs args)
+    {
+        _selectedBudget = args.Value?.ToString() ?? "All";
+        ApplyFilters();
+    }
+
+    private void OnVenueTypeChanged(ChangeEventArgs args)
+    {
+        _selectedVenueType = args.Value?.ToString() ?? "All";
+        ApplyFilters();
+    }
+
+    private void OnSortChanged(ChangeEventArgs args)
+    {
+        if (Enum.TryParse(args.Value?.ToString(), out PlaceSortOption sortBy))
+        {
+            _sortBy = sortBy;
+        }
+
+        ApplyFilters();
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _selectedCategory = PlaceFilterHelper.AllCategories;
+        _selectedBudget = "All";
+        _selectedVenueType = "All";
+        _requireWifi = false;
+        _requireCharging = false;
+        _requireCash = false;
+        _requireOnlinePayment = false;
+        _savedOnly = false;
+        ApplyFilters();
+    }
+
+    private void ToggleMobileFilters() => _showMobileFilters = !_showMobileFilters;
+
+    private void ToggleWifi()
+    {
+        _requireWifi = !_requireWifi;
+        ApplyFilters();
+    }
+
+    private void ToggleCharging()
+    {
+        _requireCharging = !_requireCharging;
+        ApplyFilters();
+    }
+
+    private void ToggleCash()
+    {
+        _requireCash = !_requireCash;
+        ApplyFilters();
+    }
+
+    private void ToggleOnlinePayment()
+    {
+        _requireOnlinePayment = !_requireOnlinePayment;
+        ApplyFilters();
+    }
+
+    private void ToggleSavedOnly()
+    {
+        _savedOnly = !_savedOnly;
+        ApplyFilters();
+    }
+
+    private void SelectPlace(PlaceSummary place)
+    {
+        _selectedPlaceId = place.PlaceId;
+    }
+
+    private void CloseDrawer()
+    {
+        _selectedPlaceId = null;
+
+        if (!string.IsNullOrWhiteSpace(PlaceId))
+        {
+            PlaceId = null;
+            Navigation.NavigateTo("/browse", replace: true);
+        }
+    }
+
+    private Task ToggleSelectedPlaceBookmarkAsync()
+    {
+        PlaceSummary? selected = SelectedPlace;
+        return selected is null ? Task.CompletedTask : ToggleBookmarkAsync(selected);
+    }
+
+    private async Task ToggleBookmarkAsync(PlaceSummary place)
+    {
+        if (!_bookmarkBusyIds.Add(place.PlaceId))
+        {
+            return;
+        }
+
+        try
+        {
+            bool isSaved = _savedPlaceIds.Contains(place.PlaceId);
+
+            if (!isSaved)
+            {
+                BookmarkMutationResult result = await SavedPlaceService.SavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Add(place.PlaceId);
+                    ToastService.ShowSuccess("Place saved!");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+            else
+            {
+                BookmarkMutationResult result = await SavedPlaceService.UnsavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Remove(place.PlaceId);
+                    ToastService.ShowSuccess("Removed from saved places.");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+
+            ApplyFilters();
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was disposed mid-mutation.
+        }
+        finally
+        {
+            _bookmarkBusyIds.Remove(place.PlaceId);
+        }
+    }
+
+    private void HandleBookmarkFailure(SavedPlaceFailureReason reason, string errorMessage)
+    {
+        if (reason == SavedPlaceFailureReason.AuthRequired)
+        {
+            ToastService.ShowWarning("Sign in to bookmark places.");
+            return;
+        }
+
+        string message = string.IsNullOrWhiteSpace(errorMessage)
+            ? "Unable to update saved places. Please try again."
+            : errorMessage;
+
+        if (reason == SavedPlaceFailureReason.NotConfigured)
+        {
+            ToastService.ShowWarning(message);
+        }
+        else
+        {
+            ToastService.ShowError(message);
+        }
+    }
+
+    private void HandleRatingSummaryChanged((string PlaceId, double AverageRating, int ReviewCount) update)
+    {
+        _places = _places
+            .Select(place => string.Equals(place.PlaceId, update.PlaceId, StringComparison.Ordinal)
+                ? place with { AverageRating = update.AverageRating, ReviewCount = update.ReviewCount }
+                : place)
+            .ToList();
+
+        ApplyFilters();
+    }
+
+    private static bool IsAdvancedValueActive(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && !string.Equals(value.Trim(), "All", StringComparison.OrdinalIgnoreCase);
+
+    private string GetBannerClass() =>
+        _result?.FailureReason == PlaceLoadFailureReason.NotConfigured
+            ? "rounded-[var(--radius-card)] border border-warning/30 bg-warning-bg p-4 text-sm text-warning"
+            : "rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-4 text-sm text-danger";
+
+    private static string GetChipClass(bool isSelected) =>
+        "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] border px-3.5 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+        + (isSelected
+            ? " border-pup-maroon bg-pup-maroon font-semibold text-white"
+            : " border-black/10 bg-surface-card text-ink-primary hover:bg-surface-muted");
+
+    private static string GetToggleClass(bool isActive) =>
+        "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border px-3.5 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+        + (isActive
+            ? " border-pup-maroon bg-pup-maroon font-semibold text-white"
+            : " border-black/10 bg-surface-card text-ink-primary hover:bg-surface-muted");
+
+    private static string GetMobileFiltersButtonClass(bool isActive) =>
+        "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+        + (isActive
+            ? " border-pup-maroon bg-pup-maroon text-white"
+            : " border-black/10 bg-surface-card text-ink-primary hover:bg-surface-muted");
+}

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using IskolarsSaanTayo.Constants;
 using IskolarsSaanTayo.Web.Services.Auth;
 using IskolarsSaanTayo.Web.Services.Map;
 using IskolarsSaanTayo.Web.Services.Places;
@@ -448,6 +449,242 @@ public class PlaceFilterHelperTests
         Assert.Empty(PlaceFilterHelper.Filter([], "search", "Food Trip"));
     }
 
+    [Theory]
+    [InlineData("Petsa de Peligro (₱1–100)", "1")]
+    [InlineData("sakto lang (₱100–150)", "2")]
+    [InlineData("TREAT YOURSELF (₱150+)", "3")]
+    public void FilterAndSort_WithBudget_MatchesBudgetCaseInsensitively(string budget, string expectedPlaceId)
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Lutong Bahay", budget: "Petsa de Peligro (₱1–100)"),
+            CreateDetailedPlace("2", "Quiet Corner", budget: "Sakto Lang (₱100–150)"),
+            CreateDetailedPlace("3", "Rooftop Hangout", budget: "Treat Yourself (₱150+)")
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { Budget = budget });
+
+        PlaceSummary place = Assert.Single(result);
+        Assert.Equal(expectedPlaceId, place.PlaceId);
+    }
+
+    [Theory]
+    [InlineData("All")]
+    [InlineData("all")]
+    [InlineData("   ")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void FilterAndSort_WithAllOrBlankBudget_DoesNotFilterBudget(string? budget)
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Lutong Bahay", budget: "Petsa de Peligro (₱1–100)"),
+            CreateDetailedPlace("2", "Quiet Corner", budget: "Sakto Lang (₱100–150)"),
+            CreateDetailedPlace("3", "Rooftop Hangout", budget: "Treat Yourself (₱150+)")
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { Budget = budget });
+
+        Assert.Equal(3, result.Count);
+    }
+
+    [Theory]
+    [InlineData("Air-Conditioned", "2")]
+    [InlineData("open air", "1")]
+    public void FilterAndSort_WithVenueType_MatchesVenueCaseInsensitively(string venueType, string expectedPlaceId)
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Lutong Bahay", venueType: "Open Air"),
+            CreateDetailedPlace("2", "Quiet Corner", venueType: "Air-Conditioned")
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { VenueType = venueType });
+
+        PlaceSummary place = Assert.Single(result);
+        Assert.Equal(expectedPlaceId, place.PlaceId);
+    }
+
+    [Theory]
+    [InlineData("All")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public void FilterAndSort_WithAllOrBlankVenueType_DoesNotFilterVenue(string? venueType)
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Lutong Bahay", venueType: "Open Air"),
+            CreateDetailedPlace("2", "Quiet Corner", venueType: "Air-Conditioned")
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { VenueType = venueType });
+
+        Assert.Equal(2, result.Count);
+    }
+
+    [Fact]
+    public void FilterAndSort_WithFeatureRequirements_FiltersByEachBoolean()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Both", hasWifi: true, hasCharging: true, acceptsCash: true, acceptsOnlinePayment: true),
+            CreateDetailedPlace("2", "WifiOnly", hasWifi: true, hasCharging: false, acceptsCash: true, acceptsOnlinePayment: false),
+            CreateDetailedPlace("3", "ChargingOnly", hasWifi: false, hasCharging: true, acceptsCash: false, acceptsOnlinePayment: true),
+            CreateDetailedPlace("4", "Neither", hasWifi: false, hasCharging: false, acceptsCash: false, acceptsOnlinePayment: false)
+        ];
+
+        Assert.Equal(
+            ["1", "2"],
+            PlaceFilterHelper.FilterAndSort(places, new PlaceFilterCriteria { RequireWifi = true }).Select(place => place.PlaceId));
+        Assert.Equal(
+            ["1", "3"],
+            PlaceFilterHelper.FilterAndSort(places, new PlaceFilterCriteria { RequireCharging = true }).Select(place => place.PlaceId));
+        Assert.Equal(
+            ["1", "2"],
+            PlaceFilterHelper.FilterAndSort(places, new PlaceFilterCriteria { RequireCash = true }).Select(place => place.PlaceId));
+        Assert.Equal(
+            ["1", "3"],
+            PlaceFilterHelper.FilterAndSort(places, new PlaceFilterCriteria { RequireOnlinePayment = true }).Select(place => place.PlaceId));
+        Assert.Equal(
+            ["1"],
+            PlaceFilterHelper.FilterAndSort(
+                places,
+                new PlaceFilterCriteria { RequireWifi = true, RequireCharging = true, RequireCash = true, RequireOnlinePayment = true })
+                .Select(place => place.PlaceId));
+    }
+
+    [Fact]
+    public void FilterAndSort_WithSavedOnly_MatchesSavedPlaceIds()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Alpha"),
+            CreateDetailedPlace("2", "Beta"),
+            CreateDetailedPlace("3", "Gamma")
+        ];
+        HashSet<string> savedIds = new(StringComparer.Ordinal) { "3", "1" };
+
+        IReadOnlyList<PlaceSummary> savedOnly = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SavedOnly = true, SavedPlaceIds = savedIds });
+
+        Assert.Equal(["1", "3"], savedOnly.Select(place => place.PlaceId));
+
+        IReadOnlyList<PlaceSummary> withoutSavedIds = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SavedOnly = true, SavedPlaceIds = null });
+        Assert.Empty(withoutSavedIds);
+
+        IReadOnlyList<PlaceSummary> notSavedOnly = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SavedOnly = false, SavedPlaceIds = savedIds });
+        Assert.Equal(3, notSavedOnly.Count);
+    }
+
+    [Fact]
+    public void FilterAndSort_AppliesSearchCategoryAndAdvancedFiltersTogether()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Study Hub", category: "Study Nook", budget: "Sakto Lang (₱100–150)", hasWifi: true),
+            CreateDetailedPlace("2", "Study Hub 2", category: "Study Nook", budget: "Treat Yourself (₱150+)", hasWifi: true),
+            CreateDetailedPlace("3", "Study Cafe", category: "Food Trip", budget: "Sakto Lang (₱100–150)", hasWifi: true),
+            CreateDetailedPlace("4", "Quiet Hub", category: "Study Nook", budget: "Sakto Lang (₱100–150)", hasWifi: false)
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria
+            {
+                SearchQuery = "hub",
+                Category = "Study Nook",
+                Budget = "Sakto Lang (₱100–150)",
+                RequireWifi = true
+            });
+
+        PlaceSummary place = Assert.Single(result);
+        Assert.Equal("1", place.PlaceId);
+    }
+
+    [Fact]
+    public void FilterAndSort_NameAsc_SortsCaseInsensitivelyThenByPlaceId()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("3", "beta"),
+            CreateDetailedPlace("2", "Same"),
+            CreateDetailedPlace("1", "same"),
+            CreateDetailedPlace("4", "Alpha")
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SortBy = PlaceSortOption.NameAsc });
+
+        Assert.Equal(["4", "3", "1", "2"], result.Select(place => place.PlaceId));
+    }
+
+    [Fact]
+    public void FilterAndSort_HighestRated_SortsByAverageThenReviewCountThenName()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("3", "Charlie", averageRating: 3.0, reviewCount: 5),
+            CreateDetailedPlace("2", "Bravo", averageRating: 4.5, reviewCount: 1),
+            CreateDetailedPlace("1", "Alpha", averageRating: 4.5, reviewCount: 2)
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SortBy = PlaceSortOption.HighestRated });
+
+        Assert.Equal(["1", "2", "3"], result.Select(place => place.PlaceId));
+    }
+
+    [Fact]
+    public void FilterAndSort_MostReviewed_SortsByReviewCountThenAverageThenName()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("3", "Charlie", averageRating: 5.0, reviewCount: 2),
+            CreateDetailedPlace("2", "Bravo", averageRating: 4.0, reviewCount: 5),
+            CreateDetailedPlace("1", "Alpha", averageRating: 3.0, reviewCount: 5)
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SortBy = PlaceSortOption.MostReviewed });
+
+        Assert.Equal(["2", "1", "3"], result.Select(place => place.PlaceId));
+    }
+
+    [Fact]
+    public void FilterAndSort_NearestToPup_SortsValidCoordinatesByDistanceAndPlacesInvalidLast()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("4", "Aaa Missing", latitude: null, longitude: null),
+            CreateDetailedPlace("3", "Far", latitude: 14.6075, longitude: 121.0107),
+            CreateDetailedPlace("2", "Near", latitude: 14.5984, longitude: 121.0107),
+            CreateDetailedPlace("1", "Campus", latitude: PlaceConstants.PupMainCampusLatitude, longitude: PlaceConstants.PupMainCampusLongitude),
+            CreateDetailedPlace("5", "Invalid", latitude: 999, longitude: 121.0107)
+        ];
+
+        IReadOnlyList<PlaceSummary> result = PlaceFilterHelper.FilterAndSort(
+            places,
+            new PlaceFilterCriteria { SortBy = PlaceSortOption.NearestToPup });
+
+        Assert.Equal(["1", "2", "3", "4", "5"], result.Select(place => place.PlaceId));
+    }
+
     private static PlaceSummary CreatePlace(string id, string name, string category, string address, string description) => new()
     {
         PlaceId = id,
@@ -457,5 +694,37 @@ public class PlaceFilterHelperTests
         Description = description,
         Budget = "Petsa de Peligro (₱1–100)",
         VenueType = "Open Air"
+    };
+
+    private static PlaceSummary CreateDetailedPlace(
+        string id,
+        string name,
+        string category = "Food Trip",
+        string budget = "Petsa de Peligro (₱1–100)",
+        string venueType = "Open Air",
+        bool hasWifi = false,
+        bool hasCharging = false,
+        bool acceptsCash = false,
+        bool acceptsOnlinePayment = false,
+        double? latitude = null,
+        double? longitude = null,
+        double averageRating = 0.0,
+        int reviewCount = 0) => new()
+    {
+        PlaceId = id,
+        Name = name,
+        Category = category,
+        Address = "Sta. Mesa, Manila",
+        Description = "Student-friendly place",
+        Budget = budget,
+        VenueType = venueType,
+        HasWifi = hasWifi,
+        HasCharging = hasCharging,
+        AcceptsCash = acceptsCash,
+        AcceptsOnlinePayment = acceptsOnlinePayment,
+        Latitude = latitude,
+        Longitude = longitude,
+        AverageRating = averageRating,
+        ReviewCount = reviewCount
     };
 }
