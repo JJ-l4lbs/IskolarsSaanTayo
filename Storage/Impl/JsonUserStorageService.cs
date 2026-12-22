@@ -11,9 +11,23 @@ namespace IskolarsSaanTayo.Storage.Impl;
 
 public class JsonUserStorageService : IUserStorageService
 {
-    private static readonly string DataDir = Path.Combine(AppContext.BaseDirectory, "data", "users");
+    private readonly string _dataDir;
 
-    private static string ResolveFile(string username)
+    public JsonUserStorageService() : this(Path.Combine(AppContext.BaseDirectory, "data", "users"))
+    {
+    }
+
+    public JsonUserStorageService(string dataDir)
+    {
+        if (string.IsNullOrWhiteSpace(dataDir))
+        {
+            throw new ArgumentException("Data directory cannot be null or whitespace", nameof(dataDir));
+        }
+
+        _dataDir = dataDir;
+    }
+
+    private string ResolveFile(string username)
     {
         if (string.IsNullOrEmpty(username))
         {
@@ -21,7 +35,7 @@ public class JsonUserStorageService : IUserStorageService
         }
 
         char firstChar = username[0];
-        return Path.Combine(DataDir, $"{firstChar}.json");
+        return Path.Combine(_dataDir, $"{firstChar}.json");
     }
 
     private static Dictionary<string, UserData> LoadUsers(string filePath)
@@ -72,7 +86,7 @@ public class JsonUserStorageService : IUserStorageService
 
         try
         {
-            Directory.CreateDirectory(DataDir);
+            Directory.CreateDirectory(_dataDir);
             var users = LoadUsers(filePath);
             users[normalizedUsername] = data;
 
@@ -96,12 +110,12 @@ public class JsonUserStorageService : IUserStorageService
 
         try
         {
-            if (!Directory.Exists(DataDir))
+            if (!Directory.Exists(_dataDir))
             {
                 return false;
             }
 
-            foreach (string filePath in Directory.EnumerateFiles(DataDir, "*.json"))
+            foreach (string filePath in Directory.EnumerateFiles(_dataDir, "*.json"))
             {
                 var users = LoadUsers(filePath);
                 if (users.Values.Any(data => string.Equals(data.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase)))
@@ -120,12 +134,12 @@ public class JsonUserStorageService : IUserStorageService
 
     public void UpdatePassword(string userId, string newPassword)
     {
-        if (!Directory.Exists(DataDir))
+        if (!Directory.Exists(_dataDir))
         {
             return;
         }
 
-        foreach (string filePath in Directory.EnumerateFiles(DataDir, "*.json"))
+        foreach (string filePath in Directory.EnumerateFiles(_dataDir, "*.json"))
         {
             var users = LoadUsers(filePath);
             bool updated = false;
@@ -163,12 +177,12 @@ public class JsonUserStorageService : IUserStorageService
 
     public UserData? Load(string userId)
     {
-        if (!Directory.Exists(DataDir))
+        if (!Directory.Exists(_dataDir))
         {
             return null;
         }
 
-        foreach (string filePath in Directory.EnumerateFiles(DataDir, "*.json"))
+        foreach (string filePath in Directory.EnumerateFiles(_dataDir, "*.json"))
         {
             var users = LoadUsers(filePath);
             foreach (var data in users.Values)
