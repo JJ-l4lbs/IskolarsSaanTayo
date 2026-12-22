@@ -1,11 +1,433 @@
 @page "/rankings"
+@using System.Globalization
+@implements IDisposable
+@inject IPlaceService PlaceService
+@inject ISavedPlaceService SavedPlaceService
+@inject IToastService ToastService
 
 <PageTitle>Rankings — Iskolar's Saan Tayo?</PageTitle>
 
-<section aria-labelledby="rankings-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
-    <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Student favorites</p>
-    <h1 id="rankings-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Campus rankings</h1>
-    <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
-        Top-rated places around PUP Main Campus are coming soon.
-    </p>
+<section aria-labelledby="rankings-heading" class="space-y-6">
+    @if (_isLoading)
+    {
+        <div class="animate-pulse space-y-5" aria-label="Loading campus rankings">
+            <div class="h-32 rounded-[var(--radius-card)] bg-pup-maroon/20"></div>
+            <div class="flex gap-2">
+                <div class="h-11 w-20 rounded-[var(--radius-pill)] bg-black/10"></div>
+                <div class="h-11 w-28 rounded-[var(--radius-pill)] bg-black/10"></div>
+                <div class="h-11 w-28 rounded-[var(--radius-pill)] bg-black/10"></div>
+                <div class="h-11 w-24 rounded-[var(--radius-pill)] bg-black/10"></div>
+            </div>
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <div class="h-44 rounded-[var(--radius-card)] bg-surface-card shadow-card"></div>
+                <div class="h-44 rounded-[var(--radius-card)] bg-surface-card shadow-card"></div>
+            </div>
+            <div class="space-y-3">
+                @for (int i = 0; i < 3; i++)
+                {
+                    <div class="h-20 rounded-[var(--radius-card)] bg-surface-card shadow-card"></div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="rounded-[var(--radius-card)] bg-gradient-to-r from-pup-maroon to-pup-maroon-bright px-6 py-6 text-white shadow-card lg:px-8 lg:py-8">
+            <p class="text-xs font-bold uppercase tracking-wider text-pup-gold">Student favorites</p>
+            <h1 id="rankings-heading" class="mt-1 font-display text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                TOP RANKED PLACES
+            </h1>
+            <p class="mt-2 max-w-2xl text-sm leading-6 text-white/90 sm:text-base">
+                The best spots around PUP as rated by Iskolars!
+            </p>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:pb-0" role="group" aria-label="Filter rankings by category">
+            @foreach (string category in CategoryOptions)
+            {
+                bool isSelected = string.Equals(_selectedCategory, category, StringComparison.OrdinalIgnoreCase);
+                string option = category;
+                <button type="button"
+                        @onclick="() => SelectCategory(option)"
+                        aria-pressed="@(isSelected ? "true" : "false")"
+                        class="@GetChipClass(isSelected)">
+                    @category
+                </button>
+            }
+        </div>
+
+        @if (_loadResult is not null && !_loadResult.IsSuccess)
+        {
+            <div role="alert" class="@GetErrorBannerClass()">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <p class="font-medium">@_loadResult.ErrorMessage</p>
+                    <button type="button"
+                            @onclick="LoadAsync"
+                            class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        Retry
+                    </button>
+                </div>
+            </div>
+        }
+        else if (_rankings.RankedPlaces.Count == 0)
+        {
+            <div class="rounded-[var(--radius-card)] border border-cream-border bg-cream-card p-6 text-center shadow-card lg:p-10">
+                <h2 class="font-display text-xl font-extrabold text-ink-primary">@EmptyStateHeading</h2>
+                <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-secondary">
+                    Be the first Iskolar to rate a spot so it appears on the campus leaderboard.
+                </p>
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    @if (PlaceFilterHelper.IsCategoryFilterActive(_selectedCategory))
+                    {
+                        <button type="button"
+                                @onclick="() => SelectCategory(PlaceFilterHelper.AllCategories)"
+                                class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-white px-5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                            Show all categories
+                        </button>
+                    }
+                    <a href="/browse"
+                       class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        Browse Places
+                    </a>
+                </div>
+            </div>
+        }
+        else
+        {
+            PlaceSummary first = _rankings.RankedPlaces[0];
+            PlaceSummary? second = _rankings.RankedPlaces.Count > 1 ? _rankings.RankedPlaces[1] : null;
+
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <button type="button"
+                        @onclick="() => SelectPlace(first)"
+                        class="flex w-full cursor-pointer flex-col rounded-[var(--radius-card)] border-2 border-pup-gold bg-cream-card p-5 text-left shadow-card transition hover:shadow-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-pup-gold-champion px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-ink-primary">
+                            1ST PLACE · CHAMPION
+                        </span>
+                        <span class="rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white">
+                            @CategoryLabel(first.Category)
+                        </span>
+                    </div>
+
+                    <h2 class="mt-3 font-display text-xl font-extrabold text-ink-primary sm:text-2xl">@first.Name</h2>
+
+                    @if (!string.IsNullOrWhiteSpace(first.Description))
+                    {
+                        <p class="mt-2 line-clamp-2 text-sm leading-6 text-ink-secondary">@first.Description</p>
+                    }
+
+                    <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+                        <span class="inline-flex items-center gap-1.5">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5 text-rating-star">
+                                <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                            </svg>
+                            <span class="font-display text-lg font-extrabold text-ink-primary">@FormatRating(first.AverageRating)</span>
+                            <span class="text-sm text-ink-muted">(@first.ReviewCount @(first.ReviewCount == 1 ? "review" : "reviews"))</span>
+                        </span>
+                        <span class="text-xs font-semibold text-pup-maroon">View details →</span>
+                    </div>
+                </button>
+
+                @if (second is not null)
+                {
+                    <button type="button"
+                            @onclick="() => SelectPlace(second)"
+                            class="flex w-full cursor-pointer flex-col rounded-[var(--radius-card)] border-2 border-rank-silver bg-surface-card p-5 text-left shadow-card transition hover:border-cream-border hover:shadow-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-rank-silver px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-ink-primary">
+                                2ND PLACE · RUNNER-UP
+                            </span>
+                            <span class="rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white">
+                                @CategoryLabel(second.Category)
+                            </span>
+                        </div>
+
+                        <h2 class="mt-3 font-display text-xl font-extrabold text-ink-primary sm:text-2xl">@second.Name</h2>
+
+                        @if (!string.IsNullOrWhiteSpace(second.Description))
+                        {
+                            <p class="mt-2 line-clamp-2 text-sm leading-6 text-ink-secondary">@second.Description</p>
+                        }
+
+                        <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+                            <span class="inline-flex items-center gap-1.5">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5 text-rating-star">
+                                    <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                </svg>
+                                <span class="font-display text-lg font-extrabold text-ink-primary">@FormatRating(second.AverageRating)</span>
+                                <span class="text-sm text-ink-muted">(@second.ReviewCount @(second.ReviewCount == 1 ? "review" : "reviews"))</span>
+                            </span>
+                            <span class="text-xs font-semibold text-pup-maroon">View details →</span>
+                        </div>
+                    </button>
+                }
+            </div>
+
+            @if (_rankings.RankedPlaces.Count > 2)
+            {
+                <ol class="space-y-3" aria-label="Additional ranked places">
+                    @for (int index = 2; index < _rankings.RankedPlaces.Count; index++)
+                    {
+                        PlaceSummary place = _rankings.RankedPlaces[index];
+                        int rank = index + 1;
+
+                        <li>
+                            <button type="button"
+                                    @onclick="() => SelectPlace(place)"
+                                    class="flex min-h-[44px] w-full cursor-pointer flex-col gap-3 rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-4 text-left shadow-card transition hover:border-cream-border hover:shadow-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cream-card font-display text-sm font-extrabold text-pup-maroon border border-cream-border">
+                                        #@rank
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="font-display text-base font-extrabold text-ink-primary">@place.Name</h3>
+                                            <span class="rounded-full bg-pup-maroon/10 px-2.5 py-0.5 text-xs font-semibold text-pup-maroon">
+                                                @CategoryLabel(place.Category)
+                                            </span>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(place.Description))
+                                        {
+                                            <p class="mt-1 line-clamp-1 text-sm text-ink-secondary">@place.Description</p>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-1.5 pl-13 sm:pl-0">
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 text-rating-star">
+                                        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                    </svg>
+                                    <span class="font-display text-base font-extrabold text-ink-primary">@FormatRating(place.AverageRating)</span>
+                                    <span class="text-xs text-ink-muted">(@place.ReviewCount)</span>
+                                </div>
+                            </button>
+                        </li>
+                    }
+                </ol>
+            }
+
+            <div class="rounded-[var(--radius-card)] border border-cream-border bg-cream-card p-5 shadow-card">
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Total Ranked</p>
+                        <p class="mt-1 font-display text-2xl font-extrabold text-pup-maroon">@_rankings.Stats.TotalRanked</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Total Reviews</p>
+                        <p class="mt-1 font-display text-2xl font-extrabold text-pup-maroon">@_rankings.Stats.TotalReviews</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Average Rating</p>
+                        <p class="mt-1 font-display text-2xl font-extrabold text-pup-maroon">@FormatRating(_rankings.Stats.AverageRating)</p>
+                    </div>
+                </div>
+            </div>
+        }
+    }
 </section>
+
+@if (SelectedPlace is not null)
+{
+    <PlaceDetailsDrawer Place="@SelectedPlace"
+                        IsSaved="@_savedPlaceIds.Contains(SelectedPlace.PlaceId)"
+                        IsBookmarkBusy="@_bookmarkBusyIds.Contains(SelectedPlace.PlaceId)"
+                        OnClose="CloseDrawer"
+                        OnToggleBookmark="ToggleSelectedPlaceBookmarkAsync"
+                        OnRatingSummaryChanged="HandleRatingSummaryChanged" />
+}
+
+@code {
+    private static readonly IReadOnlyList<string> CategoryOptions =
+        new[] { PlaceFilterHelper.AllCategories }
+            .Concat(PlaceConstants.Categories)
+            .ToArray();
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly HashSet<string> _bookmarkBusyIds = new(StringComparer.Ordinal);
+    private HashSet<string> _savedPlaceIds = new(StringComparer.Ordinal);
+    private List<PlaceSummary> _allPlaces = new();
+    private PlaceLoadResult? _loadResult;
+    private PlaceRankingsResult _rankings = new(Array.Empty<PlaceSummary>(), new RankingsStats(0, 0, 0.0));
+    private string _selectedCategory = PlaceFilterHelper.AllCategories;
+    private string? _selectedPlaceId;
+    private bool _isLoading = true;
+
+    private PlaceSummary? SelectedPlace =>
+        string.IsNullOrWhiteSpace(_selectedPlaceId)
+            ? null
+            : _allPlaces.FirstOrDefault(p => string.Equals(p.PlaceId, _selectedPlaceId, StringComparison.Ordinal));
+
+    private string EmptyStateHeading =>
+        PlaceFilterHelper.IsCategoryFilterActive(_selectedCategory)
+            ? $"No rated places in {_selectedCategory} yet."
+            : "No rated places yet.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            Task<PlaceLoadResult> placesTask = PlaceService.GetPlacesAsync(_cts.Token);
+            Task<SavedPlacesLoadResult> savedTask = SavedPlaceService.GetSavedPlaceIdsAsync(_cts.Token);
+
+            await Task.WhenAll(placesTask, savedTask);
+
+            _loadResult = await placesTask;
+            _allPlaces = _loadResult.IsSuccess
+                ? _loadResult.Places.ToList()
+                : new List<PlaceSummary>();
+
+            SavedPlacesLoadResult savedResult = await savedTask;
+            _savedPlaceIds = savedResult.IsSuccess
+                ? new HashSet<string>(savedResult.SavedPlaceIds, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+
+            RebuildRankings();
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed before load completed.
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void SelectCategory(string category)
+    {
+        _selectedCategory = category;
+        RebuildRankings();
+    }
+
+    private void RebuildRankings()
+    {
+        _rankings = PlaceRankingsHelper.Build(_allPlaces, _selectedCategory);
+    }
+
+    private void SelectPlace(PlaceSummary place)
+    {
+        _selectedPlaceId = place.PlaceId;
+    }
+
+    private void CloseDrawer()
+    {
+        _selectedPlaceId = null;
+    }
+
+    private Task ToggleSelectedPlaceBookmarkAsync()
+    {
+        PlaceSummary? selected = SelectedPlace;
+        return selected is null ? Task.CompletedTask : ToggleBookmarkAsync(selected);
+    }
+
+    private async Task ToggleBookmarkAsync(PlaceSummary place)
+    {
+        if (!_bookmarkBusyIds.Add(place.PlaceId))
+        {
+            return;
+        }
+
+        try
+        {
+            bool isSaved = _savedPlaceIds.Contains(place.PlaceId);
+            if (!isSaved)
+            {
+                BookmarkMutationResult result = await SavedPlaceService.SavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Add(place.PlaceId);
+                    ToastService.ShowSuccess("Place saved!");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+            else
+            {
+                BookmarkMutationResult result = await SavedPlaceService.UnsavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Remove(place.PlaceId);
+                    ToastService.ShowSuccess("Removed from saved places.");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed mid-mutation.
+        }
+        finally
+        {
+            _bookmarkBusyIds.Remove(place.PlaceId);
+        }
+    }
+
+    private void HandleBookmarkFailure(SavedPlaceFailureReason reason, string errorMessage)
+    {
+        if (reason == SavedPlaceFailureReason.AuthRequired)
+        {
+            ToastService.ShowWarning("Sign in to bookmark places.");
+            return;
+        }
+
+        string message = string.IsNullOrWhiteSpace(errorMessage)
+            ? "Unable to update saved places. Please try again."
+            : errorMessage;
+
+        if (reason == SavedPlaceFailureReason.NotConfigured)
+        {
+            ToastService.ShowWarning(message);
+        }
+        else
+        {
+            ToastService.ShowError(message);
+        }
+    }
+
+    private void HandleRatingSummaryChanged((string PlaceId, double AverageRating, int ReviewCount) update)
+    {
+        _allPlaces = _allPlaces
+            .Select(place => string.Equals(place.PlaceId, update.PlaceId, StringComparison.Ordinal)
+                ? place with { AverageRating = update.AverageRating, ReviewCount = update.ReviewCount }
+                : place)
+            .ToList();
+
+        RebuildRankings();
+    }
+
+    private string GetErrorBannerClass() =>
+        _loadResult?.FailureReason == PlaceLoadFailureReason.NotConfigured
+            ? "rounded-[var(--radius-card)] border border-warning/30 bg-warning-bg p-4 text-sm text-warning"
+            : "rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-4 text-sm text-danger";
+
+    private static string GetChipClass(bool isSelected) =>
+        "inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[var(--radius-pill)] border px-4 py-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+        + (isSelected
+            ? " border-pup-maroon bg-pup-maroon font-semibold text-white"
+            : " border-black/10 bg-surface-card text-ink-primary hover:bg-surface-muted");
+
+    private static string CategoryLabel(string category) =>
+        string.IsNullOrWhiteSpace(category) ? "Place" : category;
+
+    private static string FormatRating(double rating) =>
+        rating.ToString("0.0", CultureInfo.InvariantCulture);
+}

@@ -685,6 +685,84 @@ public class PlaceFilterHelperTests
         Assert.Equal(["1", "2", "3", "4", "5"], result.Select(place => place.PlaceId));
     }
 
+    [Fact]
+    public void PlaceRankingsHelper_Build_ExcludesUnratedPlaces()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Unrated Zero", averageRating: 5.0, reviewCount: 0),
+            CreateDetailedPlace("2", "Unrated Negative", averageRating: 4.0, reviewCount: -1),
+            CreateDetailedPlace("3", "Rated", averageRating: 4.2, reviewCount: 3)
+        ];
+
+        PlaceRankingsResult result = PlaceRankingsHelper.Build(places);
+
+        Assert.Single(result.RankedPlaces);
+        Assert.Equal("3", result.RankedPlaces[0].PlaceId);
+    }
+
+    [Fact]
+    public void PlaceRankingsHelper_Build_SortsDeterministicallyByRatingReviewsNameAndId()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("b", "Same Name", averageRating: 4.5, reviewCount: 4),
+            CreateDetailedPlace("a", "Same Name", averageRating: 4.5, reviewCount: 4),
+            CreateDetailedPlace("3", "Zulu", averageRating: 4.5, reviewCount: 4),
+            CreateDetailedPlace("2", "Alpha", averageRating: 4.5, reviewCount: 8),
+            CreateDetailedPlace("1", "Best", averageRating: 4.9, reviewCount: 2),
+            CreateDetailedPlace("0", "Lower", averageRating: 3.8, reviewCount: 10)
+        ];
+
+        PlaceRankingsResult result = PlaceRankingsHelper.Build(places);
+
+        Assert.Equal(["1", "2", "a", "b", "3", "0"], result.RankedPlaces.Select(p => p.PlaceId));
+    }
+
+    [Fact]
+    public void PlaceRankingsHelper_Build_FiltersCategoryCaseInsensitively()
+    {
+        IReadOnlyList<PlaceSummary> places =
+        [
+            CreateDetailedPlace("1", "Kape", category: "Study Nook", averageRating: 4.8, reviewCount: 5),
+            CreateDetailedPlace("2", "Sisig", category: "Food Trip", averageRating: 4.9, reviewCount: 10),
+            CreateDetailedPlace("3", "Tambayan", category: "Chill & Fun", averageRating: 4.7, reviewCount: 3)
+        ];
+
+        PlaceRankingsResult all = PlaceRankingsHelper.Build(places, "All");
+        PlaceRankingsResult study = PlaceRankingsHelper.Build(places, "study nook");
+
+        Assert.Equal(3, all.RankedPlaces.Count);
+        Assert.Single(study.RankedPlaces);
+        Assert.Equal("1", study.RankedPlaces[0].PlaceId);
+        Assert.Equal(1, study.Stats.TotalRanked);
+        Assert.Equal(5, study.Stats.TotalReviews);
+        Assert.Equal(4.8, study.Stats.AverageRating);
+    }
+
+    [Fact]
+    public void PlaceRankingsHelper_Build_ComputesEmptyAndNonEmptyStats()
+    {
+        PlaceRankingsResult empty = PlaceRankingsHelper.Build(
+            [CreateDetailedPlace("0", "Unrated", averageRating: 5.0, reviewCount: 0)]);
+
+        Assert.Empty(empty.RankedPlaces);
+        Assert.Equal(0, empty.Stats.TotalRanked);
+        Assert.Equal(0, empty.Stats.TotalReviews);
+        Assert.Equal(0.0, empty.Stats.AverageRating);
+
+        PlaceRankingsResult populated = PlaceRankingsHelper.Build(
+            [
+                CreateDetailedPlace("1", "One", averageRating: 4.5, reviewCount: 4),
+                CreateDetailedPlace("2", "Two", averageRating: 4.0, reviewCount: 6),
+                CreateDetailedPlace("3", "Three", averageRating: 5.0, reviewCount: 2)
+            ]);
+
+        Assert.Equal(3, populated.Stats.TotalRanked);
+        Assert.Equal(12, populated.Stats.TotalReviews);
+        Assert.Equal(4.5, populated.Stats.AverageRating);
+    }
+
     private static PlaceSummary CreatePlace(string id, string name, string category, string address, string description) => new()
     {
         PlaceId = id,

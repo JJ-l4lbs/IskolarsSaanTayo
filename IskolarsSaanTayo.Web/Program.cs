@@ -2,6 +2,7 @@ using IskolarsSaanTayo.Web;
 using IskolarsSaanTayo.Web.Services.Auth;
 using IskolarsSaanTayo.Web.Services.Map;
 using IskolarsSaanTayo.Web.Services.Places;
+using IskolarsSaanTayo.Web.Services.Profile;
 using IskolarsSaanTayo.Web.Services.UI;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
@@ -29,6 +30,7 @@ GoogleMapsOptions googleMapsOptions = new()
 
 builder.Services.AddSingleton(googleMapsOptions);
 builder.Services.AddScoped<IPlaceService, SupabasePlaceService>();
+builder.Services.AddScoped<IProfileService, SupabaseProfileService>();
 builder.Services.AddScoped<IRatingService, SupabaseRatingService>();
 builder.Services.AddScoped<ISavedPlaceService, SupabaseSavedPlaceService>();
 builder.Services.AddScoped<ISessionStorage, BrowserSessionStorage>();
