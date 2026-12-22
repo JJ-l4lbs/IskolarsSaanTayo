@@ -1,0 +1,153 @@
+using IskolarsSaanTayo.Validation;
+
+namespace IskolarsSaanTayo.Web.Services.Places;
+
+/// <summary>
+/// A place with its aggregated rating summary, as exposed by
+/// <c>public.place_rankings_view</c>. Values arriving from storage are treated
+/// as untrusted, so use <see cref="HasValidCoordinates"/> before mapping.
+/// </summary>
+public sealed record PlaceSummary
+{
+    public string PlaceId { get; init; } = string.Empty;
+
+    public string Name { get; init; } = string.Empty;
+
+    public string Category { get; init; } = string.Empty;
+
+    public string Description { get; init; } = string.Empty;
+
+    public string PhotoUrl { get; init; } = string.Empty;
+
+    public string Budget { get; init; } = string.Empty;
+
+    public string VenueType { get; init; } = string.Empty;
+
+    public bool HasWifi { get; init; }
+
+    public bool HasCharging { get; init; }
+
+    public bool AcceptsCash { get; init; }
+
+    public bool AcceptsOnlinePayment { get; init; }
+
+    public double? Latitude { get; init; }
+
+    public double? Longitude { get; init; }
+
+    public string Address { get; init; } = string.Empty;
+
+    public double AverageRating { get; init; }
+
+    public int ReviewCount { get; init; }
+
+    public bool HasValidCoordinates =>
+        Latitude.HasValue
+        && Longitude.HasValue
+        && CoordinateValidator.IsValidCoordinate(Latitude.Value, Longitude.Value);
+}
+
+/// <summary>
+/// Why a place load failed. Mapped to distinct UI copy by the map view.
+/// </summary>
+public enum PlaceLoadFailureReason
+{
+    None = 0,
+    NotConfigured,
+    NetworkError,
+    Timeout,
+    ServerError
+}
+
+/// <summary>
+/// Outcome of <see cref="IPlaceService.GetPlacesAsync"/>.
+/// </summary>
+public sealed class PlaceLoadResult
+{
+    private PlaceLoadResult(
+        bool isSuccess,
+        PlaceLoadFailureReason failureReason,
+        string errorMessage,
+        IReadOnlyList<PlaceSummary> places)
+    {
+        IsSuccess = isSuccess;
+        FailureReason = failureReason;
+        ErrorMessage = errorMessage;
+        Places = places;
+    }
+
+    public bool IsSuccess { get; }
+
+    public PlaceLoadFailureReason FailureReason { get; }
+
+    public string ErrorMessage { get; }
+
+    public IReadOnlyList<PlaceSummary> Places { get; }
+
+    public static PlaceLoadResult Success(IReadOnlyList<PlaceSummary> places) =>
+        new(true, PlaceLoadFailureReason.None, string.Empty, places);
+
+    public static PlaceLoadResult Failure(PlaceLoadFailureReason reason, string errorMessage) =>
+        new(false, reason, errorMessage, Array.Empty<PlaceSummary>());
+}
+
+/// <summary>
+/// Pure search and category filtering shared by the desktop rail and mobile sheet.
+/// </summary>
+public static class PlaceFilterHelper
+{
+    public const string AllCategories = "All";
+
+    public static bool IsCategoryFilterActive(string? selectedCategory) =>
+        !string.IsNullOrWhiteSpace(selectedCategory)
+        && !string.Equals(selectedCategory.Trim(), AllCategories, StringComparison.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<PlaceSummary> Filter(
+        IReadOnlyList<PlaceSummary> places,
+        string? searchQuery,
+        string? selectedCategory)
+    {
+        ArgumentNullException.ThrowIfNull(places);
+
+        string query = searchQuery?.Trim() ?? string.Empty;
+        bool hasQuery = query.Length > 0;
+        bool hasCategory = IsCategoryFilterActive(selectedCategory);
+
+        if (!hasQuery && !hasCategory)
+        {
+            return places;
+        }
+
+        List<PlaceSummary> matches = new();
+
+        foreach (PlaceSummary place in places)
+        {
+            if (hasCategory
+                && !string.Equals(place.Category, selectedCategory!.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (hasQuery && !MatchesQuery(place, query))
+            {
+                continue;
+            }
+
+            matches.Add(place);
+        }
+
+        return matches;
+    }
+
+    private static bool MatchesQuery(PlaceSummary place, string query) =>
+        Contains(place.Name, query)
+        || Contains(place.Address, query)
+        || Contains(place.Description, query)
+        || Contains(place.Category, query)
+        || Contains(place.Budget, query)
+        || Contains(place.VenueType, query);
+
+    private static bool Contains(string? source, string query) =>
+        !string.IsNullOrEmpty(source)
+        && source.Contains(query, StringComparison.OrdinalIgnoreCase);
+}
