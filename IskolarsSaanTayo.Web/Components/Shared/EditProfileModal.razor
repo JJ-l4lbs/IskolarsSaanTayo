@@ -1,0 +1,183 @@
+@inject IProfileService ProfileService
+@inject SupabaseAuthStateProvider AuthStateProvider
+@inject IToastService ToastService
+
+<div class="fixed inset-0 z-50 flex items-stretch justify-center lg:items-center lg:p-6"
+     tabindex="-1"
+     @onkeydown="OnKeyDown">
+    <div class="absolute inset-0 bg-black/45" @onclick="CloseIfIdleAsync" aria-hidden="true"></div>
+
+    <div role="dialog"
+         aria-modal="true"
+         aria-labelledby="edit-profile-title"
+         class="relative flex h-full w-full flex-col overflow-hidden bg-surface-card shadow-overlay lg:h-auto lg:max-h-[90vh] lg:max-w-lg lg:rounded-[var(--radius-card)]">
+        <header class="flex shrink-0 items-center justify-between gap-3 border-b border-cream-border bg-cream-card px-5 py-4">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wide text-pup-maroon">Account details</p>
+                <h2 id="edit-profile-title" class="mt-0.5 font-display text-xl font-extrabold text-ink-primary">Edit Profile</h2>
+            </div>
+            <button type="button"
+                    @onclick="CloseIfIdleAsync"
+                    disabled="@_isSaving"
+                    aria-label="Close edit profile modal"
+                    class="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-pup-maroon/10 hover:text-pup-maroon disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                    <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </header>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+            <div class="space-y-4">
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="edit-profile-display-name" class="text-sm font-semibold text-ink-primary">
+                            Display Name
+                        </label>
+                        <span class="text-xs font-medium @(DisplayNameLength > SupabaseProfileService.MaxDisplayNameLength ? "text-danger" : "text-ink-muted")">
+                            @DisplayNameLength/@SupabaseProfileService.MaxDisplayNameLength
+                        </span>
+                    </div>
+                    <input id="edit-profile-display-name"
+                           type="text"
+                           @bind="_displayName"
+                           @bind:event="oninput"
+                           disabled="@_isSaving"
+                           placeholder="How fellow Iskolars see your name"
+                           class="mt-1.5 block min-h-[44px] w-full rounded-[var(--radius-pill)] border border-black/15 bg-white px-4 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:opacity-60" />
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="edit-profile-bio" class="text-sm font-semibold text-ink-primary">
+                            Bio
+                        </label>
+                        <span class="text-xs font-medium @(BioLength > SupabaseProfileService.MaxBioLength ? "text-danger" : "text-ink-muted")">
+                            @BioLength/@SupabaseProfileService.MaxBioLength
+                        </span>
+                    </div>
+                    <textarea id="edit-profile-bio"
+                              rows="4"
+                              @bind="_bio"
+                              @bind:event="oninput"
+                              disabled="@_isSaving"
+                              placeholder="Share your favorite study spots, go-to meals, or PUP course..."
+                              class="mt-1.5 block w-full rounded-[var(--radius-card)] border border-black/15 bg-white px-4 py-3 text-sm leading-6 text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:opacity-60"></textarea>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_errorMessage))
+                {
+                    <div role="alert" class="rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg px-4 py-3 text-sm text-danger">
+                        @_errorMessage
+                    </div>
+                }
+            </div>
+        </div>
+
+        <footer class="flex shrink-0 items-center justify-end gap-3 border-t border-black/10 bg-surface-muted px-5 py-4">
+            <button type="button"
+                    @onclick="CloseIfIdleAsync"
+                    disabled="@_isSaving"
+                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Cancel
+            </button>
+            <button type="button"
+                    @onclick="SaveAsync"
+                    disabled="@_isSaving"
+                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                @(_isSaving ? "Saving..." : "Save Changes")
+            </button>
+        </footer>
+    </div>
+</div>
+
+@code {
+    private string _displayName = string.Empty;
+    private string _bio = string.Empty;
+    private string _errorMessage = string.Empty;
+    private bool _isSaving;
+    private UserProfileItem? _initializedFrom;
+
+    [Parameter]
+    [EditorRequired]
+    public UserProfileItem Profile { get; set; } = new();
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback<UserProfileItem> OnSaved { get; set; }
+
+    private int DisplayNameLength => _displayName.Trim().Length;
+
+    private int BioLength => _bio.Trim().Length;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_initializedFrom, Profile))
+        {
+            _initializedFrom = Profile;
+            _displayName = Profile.DisplayName;
+            _bio = Profile.Bio;
+            _errorMessage = string.Empty;
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (string.Equals(args.Key, "Escape", StringComparison.Ordinal) && !_isSaving)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private Task CloseIfIdleAsync() =>
+        _isSaving ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SaveAsync()
+    {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        string trimmedName = _displayName.Trim();
+        string trimmedBio = _bio.Trim();
+
+        if (trimmedName.Length > SupabaseProfileService.MaxDisplayNameLength)
+        {
+            _errorMessage = $"Display name must be {SupabaseProfileService.MaxDisplayNameLength} characters or fewer.";
+            return;
+        }
+
+        if (trimmedBio.Length > SupabaseProfileService.MaxBioLength)
+        {
+            _errorMessage = $"Bio must be {SupabaseProfileService.MaxBioLength} characters or fewer.";
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = string.Empty;
+
+        try
+        {
+            ProfileUpdateResult result = await ProfileService.UpdateProfileAsync(trimmedName, trimmedBio);
+            if (!result.IsSuccess || result.Profile is null)
+            {
+                _errorMessage = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Unable to update your profile. Please try again."
+                    : result.ErrorMessage;
+                return;
+            }
+
+            AuthStateProvider.NotifySessionUpdated();
+            ToastService.ShowSuccess("Profile updated!");
+            await OnSaved.InvokeAsync(result.Profile);
+            await OnClose.InvokeAsync();
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

@@ -1,38 +1,279 @@
 @page "/profile"
+@using System.Globalization
+@implements IDisposable
+@inject IProfileService ProfileService
+@inject IPlaceService PlaceService
+@inject ISavedPlaceService SavedPlaceService
+@inject IRatingService RatingService
+@inject IToastService ToastService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
 
 <PageTitle>Profile — Iskolar's Saan Tayo?</PageTitle>
 
 <AuthorizeView>
-    <Authorized Context="authState">
-        <section aria-labelledby="profile-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
-            <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Your account</p>
-            <h1 id="profile-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary">Profile</h1>
+    <Authorized>
+        <section aria-labelledby="profile-heading" class="space-y-6">
+            @if (_isLoading)
+            {
+                <div class="animate-pulse space-y-5" aria-label="Loading profile">
+                    <div class="h-44 rounded-[var(--radius-card)] bg-pup-maroon/20"></div>
+                    <div class="flex gap-2">
+                        <div class="h-11 w-36 rounded-[var(--radius-pill)] bg-black/10"></div>
+                        <div class="h-11 w-36 rounded-[var(--radius-pill)] bg-black/10"></div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        @for (int i = 0; i < 3; i++)
+                        {
+                            <div class="h-64 rounded-[var(--radius-card)] bg-surface-card shadow-card"></div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (_profileResult is not null && !_profileResult.IsSuccess)
+            {
+                <div role="alert" class="@GetBannerClass(_profileResult.FailureReason)">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="font-medium">@_profileResult.ErrorMessage</p>
+                        <button type="button"
+                                @onclick="LoadAllAsync"
+                                class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                            Retry
+                        </button>
+                    </div>
+                </div>
+            }
+            else if (_profile is not null)
+            {
+                <div class="rounded-[var(--radius-card)] bg-pup-maroon p-6 text-white shadow-card lg:p-8">
+                    <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="flex items-start gap-4">
+                            <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-pup-gold font-display text-2xl font-extrabold text-pup-maroon shadow-card"
+                                 aria-hidden="true">
+                                @_profile.AvatarInitial
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h1 id="profile-heading" class="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                                        @_profile.EffectiveDisplayName
+                                    </h1>
+                                    <span class="@GetRoleBadgeClass(_profile.Role)">
+                                        @(IsAdmin(_profile.Role) ? "Admin" : "Iskolar")
+                                    </span>
+                                </div>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/85">
+                                    @if (!string.IsNullOrWhiteSpace(_profile.Username))
+                                    {
+                                        <span>@@@_profile.Username</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(_profile.Email))
+                                    {
+                                        <span class="break-all">@_profile.Email</span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(_profile.Bio))
+                                {
+                                    <p class="mt-3 max-w-2xl text-sm leading-6 text-white/90">@_profile.Bio</p>
+                                }
+                                else
+                                {
+                                    <p class="mt-3 text-sm italic text-white/70">No bio yet — share your favorite spots around PUP.</p>
+                                }
+                            </div>
+                        </div>
 
-            <dl class="mt-6 grid gap-4 sm:grid-cols-2">
-                <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Name</dt>
-                    <dd class="mt-1 font-semibold text-ink-primary">@GetClaim(authState.User, ClaimTypes.Name)</dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Display name</dt>
-                    <dd class="mt-1 font-semibold text-ink-primary">@GetClaim(authState.User, "display_name")</dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Email</dt>
-                    <dd class="mt-1 break-all font-semibold text-ink-primary">@GetClaim(authState.User, ClaimTypes.Email)</dd>
-                </div>
-                <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Role</dt>
-                    <dd class="mt-1">
-                        <span class="inline-flex rounded-full bg-pup-gold px-3 py-1 text-sm font-bold text-ink-primary">@GetRole(authState.User)</span>
-                    </dd>
-                </div>
-            </dl>
+                        <button type="button"
+                                @onclick="OpenEditModal"
+                                class="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold px-5 py-2 text-sm font-bold text-ink-primary transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon">
+                            Edit Profile
+                        </button>
+                    </div>
 
-            <p class="mt-8 rounded-[var(--radius-card)] bg-surface-muted p-4 text-sm leading-6 text-ink-secondary">
-                Saved Places and My Reviews tabs are coming soon.
-            </p>
+                    <div class="mt-6 flex flex-wrap gap-3">
+                        <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
+                            <span class="font-display text-sm font-extrabold">@SavedPlaces.Count</span> Saved
+                        </span>
+                        <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white">
+                            <span class="font-display text-sm font-extrabold">@_reviews.Count</span> Reviews
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2" role="tablist" aria-label="Profile sections">
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@(_activeTab == ProfileTab.SavedPlaces ? "true" : "false")"
+                            @onclick="() => _activeTab = ProfileTab.SavedPlaces"
+                            class="@GetTabClass(_activeTab == ProfileTab.SavedPlaces)">
+                        Saved Places (@SavedPlaces.Count)
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@(_activeTab == ProfileTab.MyReviews ? "true" : "false")"
+                            @onclick="() => _activeTab = ProfileTab.MyReviews"
+                            class="@GetTabClass(_activeTab == ProfileTab.MyReviews)">
+                        My Reviews (@_reviews.Count)
+                    </button>
+                </div>
+
+                @if (_activeTab == ProfileTab.SavedPlaces)
+                {
+                    @if (SavedPlaces.Count == 0)
+                    {
+                        <div class="rounded-[var(--radius-card)] border border-cream-border bg-cream-card p-6 text-center shadow-card lg:p-10">
+                            <h2 class="font-display text-xl font-extrabold text-ink-primary">You haven't saved any places yet.</h2>
+                            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-secondary">
+                                Bookmark study nooks, food spots, and hangout places while browsing to keep them handy here.
+                            </p>
+                            <a href="/browse"
+                               class="mt-5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Browse Places
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach (PlaceSummary place in SavedPlaces)
+                            {
+                                <PlaceCard Place="@place"
+                                           IsSaved="true"
+                                           IsBookmarkBusy="@_bookmarkBusyIds.Contains(place.PlaceId)"
+                                           OnSelect="SelectPlace"
+                                           OnToggleBookmark="ToggleBookmarkAsync" />
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    @if (_reviewsResult is not null && !_reviewsResult.IsSuccess)
+                    {
+                        <div role="alert" class="@GetBannerClass(_reviewsResult.FailureReason)">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <p class="font-medium">@_reviewsResult.ErrorMessage</p>
+                                <button type="button"
+                                        @onclick="RefreshReviewsAsync"
+                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                    Retry
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else if (_reviews.Count == 0)
+                    {
+                        <div class="rounded-[var(--radius-card)] border border-cream-border bg-cream-card p-6 text-center shadow-card lg:p-10">
+                            <h2 class="font-display text-xl font-extrabold text-ink-primary">You haven't reviewed any places yet.</h2>
+                            <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-secondary">
+                                Rate your favorite PUP spots and leave tips for fellow students.
+                            </p>
+                            <a href="/browse"
+                               class="mt-5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Explore Places
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="space-y-4">
+                            @foreach (UserReviewItem review in _reviews)
+                            {
+                                bool isConfirmingDelete = string.Equals(_confirmDeleteReviewId, review.Id, StringComparison.Ordinal);
+                                bool isDeleting = string.Equals(_deletingReviewId, review.Id, StringComparison.Ordinal);
+
+                                <article class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-5 shadow-card">
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h2 class="font-display text-lg font-extrabold text-ink-primary">@review.EffectivePlaceName</h2>
+                                                @if (!string.IsNullOrWhiteSpace(review.PlaceCategory))
+                                                {
+                                                    <span class="rounded-full bg-pup-maroon/10 px-2.5 py-0.5 text-xs font-semibold text-pup-maroon">
+                                                        @review.PlaceCategory
+                                                    </span>
+                                                }
+                                            </div>
+                                            <div class="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                                                <span class="inline-flex items-center gap-0.5" aria-label="@($"{review.Stars} out of 5 stars")">
+                                                    @for (int star = 1; star <= 5; star++)
+                                                    {
+                                                        <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                             fill="currentColor"
+                                                             class="@(star <= review.Stars ? "h-4 w-4 text-rating-star" : "h-4 w-4 text-black/15")">
+                                                            <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                                        </svg>
+                                                    }
+                                                </span>
+                                                @if (review.UpdatedAt != default)
+                                                {
+                                                    <span>@review.UpdatedAt.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <button type="button"
+                                                    @onclick="() => ViewOrEditReview(review)"
+                                                    disabled="@isDeleting"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-4 py-2 text-xs font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                View &amp; Edit
+                                            </button>
+
+                                            @if (isConfirmingDelete)
+                                            {
+                                                <button type="button"
+                                                        @onclick="() => ConfirmDeleteReviewAsync(review)"
+                                                        disabled="@isDeleting"
+                                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-danger px-4 py-2 text-xs font-semibold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                    @(isDeleting ? "Deleting..." : "Confirm")
+                                                </button>
+                                                <button type="button"
+                                                        @onclick="CancelDeleteReview"
+                                                        disabled="@isDeleting"
+                                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-surface-muted px-4 py-2 text-xs font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                    Cancel
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button"
+                                                        @onclick="() => RequestDeleteReview(review.Id)"
+                                                        disabled="@isDeleting"
+                                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-danger/30 bg-danger-bg px-4 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                    Delete
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                    {
+                                        <p class="mt-3 text-sm leading-6 text-ink-secondary">@review.Comment</p>
+                                    }
+                                </article>
+                            }
+                        </div>
+                    }
+                }
+            }
         </section>
+
+        @if (_showEditModal && _profile is not null)
+        {
+            <EditProfileModal Profile="@_profile"
+                              OnClose="CloseEditModal"
+                              OnSaved="HandleProfileSaved" />
+        }
+
+        @if (SelectedPlace is not null)
+        {
+            <PlaceDetailsDrawer Place="@SelectedPlace"
+                                IsSaved="@_savedPlaceIds.Contains(SelectedPlace.PlaceId)"
+                                IsBookmarkBusy="@_bookmarkBusyIds.Contains(SelectedPlace.PlaceId)"
+                                OnClose="CloseDrawer"
+                                OnToggleBookmark="ToggleSelectedPlaceBookmarkAsync"
+                                OnRatingSummaryChanged="HandleRatingSummaryChangedAsync" />
+        }
     </Authorized>
     <NotAuthorized>
         <section aria-labelledby="profile-guest-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
@@ -53,9 +294,314 @@
 </AuthorizeView>
 
 @code {
-    private static string GetClaim(ClaimsPrincipal user, string claimType) =>
-        string.IsNullOrWhiteSpace(user.FindFirst(claimType)?.Value) ? "—" : user.FindFirst(claimType)!.Value;
+    private enum ProfileTab
+    {
+        SavedPlaces = 0,
+        MyReviews = 1
+    }
 
-    private static string GetRole(ClaimsPrincipal user) =>
-        user.FindFirst(ClaimTypes.Role)?.Value ?? "user";
+    private readonly CancellationTokenSource _cts = new();
+    private readonly HashSet<string> _bookmarkBusyIds = new(StringComparer.Ordinal);
+    private HashSet<string> _savedPlaceIds = new(StringComparer.Ordinal);
+    private List<PlaceSummary> _places = new();
+    private List<UserReviewItem> _reviews = new();
+    private ProfileLoadResult? _profileResult;
+    private UserReviewsLoadResult? _reviewsResult;
+    private UserProfileItem? _profile;
+    private ProfileTab _activeTab = ProfileTab.SavedPlaces;
+    private bool _isLoading = true;
+    private bool _showEditModal;
+    private string? _selectedPlaceId;
+    private string? _confirmDeleteReviewId;
+    private string? _deletingReviewId;
+
+    private IReadOnlyList<PlaceSummary> SavedPlaces =>
+        _places
+            .Where(place => _savedPlaceIds.Contains(place.PlaceId))
+            .OrderBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private PlaceSummary? SelectedPlace =>
+        string.IsNullOrWhiteSpace(_selectedPlaceId)
+            ? null
+            : _places.FirstOrDefault(p => string.Equals(p.PlaceId, _selectedPlaceId, StringComparison.Ordinal));
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated != true)
+        {
+            _isLoading = false;
+            return;
+        }
+
+        await LoadAllAsync();
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            Task<ProfileLoadResult> profileTask = ProfileService.GetCurrentProfileAsync(_cts.Token);
+            Task<UserReviewsLoadResult> reviewsTask = ProfileService.GetMyReviewsAsync(_cts.Token);
+            Task<SavedPlacesLoadResult> savedTask = SavedPlaceService.GetSavedPlaceIdsAsync(_cts.Token);
+            Task<PlaceLoadResult> placesTask = PlaceService.GetPlacesAsync(_cts.Token);
+
+            await Task.WhenAll(profileTask, reviewsTask, savedTask, placesTask);
+
+            _profileResult = await profileTask;
+            _profile = _profileResult.IsSuccess ? _profileResult.Profile : null;
+
+            _reviewsResult = await reviewsTask;
+            _reviews = _reviewsResult.IsSuccess
+                ? _reviewsResult.Reviews.ToList()
+                : new List<UserReviewItem>();
+
+            SavedPlacesLoadResult savedResult = await savedTask;
+            _savedPlaceIds = savedResult.IsSuccess
+                ? new HashSet<string>(savedResult.SavedPlaceIds, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+
+            PlaceLoadResult placesResult = await placesTask;
+            _places = placesResult.IsSuccess
+                ? placesResult.Places.ToList()
+                : new List<PlaceSummary>();
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed before load completed.
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RefreshReviewsAsync()
+    {
+        try
+        {
+            _reviewsResult = await ProfileService.GetMyReviewsAsync(_cts.Token);
+            if (_reviewsResult.IsSuccess)
+            {
+                _reviews = _reviewsResult.Reviews.ToList();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed mid-refresh.
+        }
+    }
+
+    private void OpenEditModal()
+    {
+        _showEditModal = true;
+    }
+
+    private void CloseEditModal()
+    {
+        _showEditModal = false;
+    }
+
+    private void HandleProfileSaved(UserProfileItem updated)
+    {
+        _profile = updated;
+        _showEditModal = false;
+    }
+
+    private void SelectPlace(PlaceSummary place)
+    {
+        _selectedPlaceId = place.PlaceId;
+    }
+
+    private void CloseDrawer()
+    {
+        _selectedPlaceId = null;
+    }
+
+    private void ViewOrEditReview(UserReviewItem review)
+    {
+        if (_places.Any(p => string.Equals(p.PlaceId, review.PlaceId, StringComparison.Ordinal)))
+        {
+            _selectedPlaceId = review.PlaceId;
+            return;
+        }
+
+        Navigation.NavigateTo($"/browse?placeId={Uri.EscapeDataString(review.PlaceId)}");
+    }
+
+    private void RequestDeleteReview(string reviewId)
+    {
+        _confirmDeleteReviewId = reviewId;
+    }
+
+    private void CancelDeleteReview()
+    {
+        _confirmDeleteReviewId = null;
+    }
+
+    private async Task ConfirmDeleteReviewAsync(UserReviewItem review)
+    {
+        if (!string.IsNullOrEmpty(_deletingReviewId))
+        {
+            return;
+        }
+
+        _deletingReviewId = review.Id;
+
+        try
+        {
+            RatingMutationResult result = await RatingService.DeleteRatingAsync(review.Id, _cts.Token);
+            if (!result.IsSuccess)
+            {
+                ToastService.ShowError(string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? "Unable to delete rating. Please try again."
+                    : result.ErrorMessage);
+                return;
+            }
+
+            _reviews.RemoveAll(r => string.Equals(r.Id, review.Id, StringComparison.Ordinal));
+            _confirmDeleteReviewId = null;
+
+            _places = _places
+                .Select(place =>
+                {
+                    if (!string.Equals(place.PlaceId, review.PlaceId, StringComparison.Ordinal) || place.ReviewCount <= 0)
+                    {
+                        return place;
+                    }
+
+                    int newCount = Math.Max(0, place.ReviewCount - 1);
+                    double newAverage = newCount == 0
+                        ? 0.0
+                        : Math.Round(((place.AverageRating * place.ReviewCount) - review.Stars) / newCount, 2);
+
+                    return place with { AverageRating = newAverage, ReviewCount = newCount };
+                })
+                .ToList();
+
+            ToastService.ShowSuccess("Rating deleted.");
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed mid-delete.
+        }
+        finally
+        {
+            _deletingReviewId = null;
+        }
+    }
+
+    private Task ToggleSelectedPlaceBookmarkAsync()
+    {
+        PlaceSummary? selected = SelectedPlace;
+        return selected is null ? Task.CompletedTask : ToggleBookmarkAsync(selected);
+    }
+
+    private async Task ToggleBookmarkAsync(PlaceSummary place)
+    {
+        if (!_bookmarkBusyIds.Add(place.PlaceId))
+        {
+            return;
+        }
+
+        try
+        {
+            bool isSaved = _savedPlaceIds.Contains(place.PlaceId);
+            if (!isSaved)
+            {
+                BookmarkMutationResult result = await SavedPlaceService.SavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Add(place.PlaceId);
+                    ToastService.ShowSuccess("Place saved!");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+            else
+            {
+                BookmarkMutationResult result = await SavedPlaceService.UnsavePlaceAsync(place.PlaceId, _cts.Token);
+                if (result.IsSuccess)
+                {
+                    _savedPlaceIds.Remove(place.PlaceId);
+                    ToastService.ShowSuccess("Removed from saved places.");
+                }
+                else
+                {
+                    HandleBookmarkFailure(result.FailureReason, result.ErrorMessage);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed mid-mutation.
+        }
+        finally
+        {
+            _bookmarkBusyIds.Remove(place.PlaceId);
+        }
+    }
+
+    private void HandleBookmarkFailure(SavedPlaceFailureReason reason, string errorMessage)
+    {
+        if (reason == SavedPlaceFailureReason.AuthRequired)
+        {
+            ToastService.ShowWarning("Sign in to bookmark places.");
+            return;
+        }
+
+        string message = string.IsNullOrWhiteSpace(errorMessage)
+            ? "Unable to update saved places. Please try again."
+            : errorMessage;
+
+        if (reason == SavedPlaceFailureReason.NotConfigured)
+        {
+            ToastService.ShowWarning(message);
+        }
+        else
+        {
+            ToastService.ShowError(message);
+        }
+    }
+
+    private async Task HandleRatingSummaryChangedAsync((string PlaceId, double AverageRating, int ReviewCount) update)
+    {
+        _places = _places
+            .Select(place => string.Equals(place.PlaceId, update.PlaceId, StringComparison.Ordinal)
+                ? place with { AverageRating = update.AverageRating, ReviewCount = update.ReviewCount }
+                : place)
+            .ToList();
+
+        await RefreshReviewsAsync();
+    }
+
+    private static bool IsAdmin(string role) =>
+        string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase);
+
+    private static string GetRoleBadgeClass(string role) =>
+        IsAdmin(role)
+            ? "inline-flex rounded-full bg-pup-gold px-3 py-0.5 text-xs font-extrabold text-ink-primary"
+            : "inline-flex rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold text-white";
+
+    private static string GetTabClass(bool isActive) =>
+        "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+        + (isActive
+            ? " bg-pup-maroon text-white"
+            : " border border-cream-border bg-cream-card text-ink-primary hover:bg-white");
+
+    private static string GetBannerClass(ProfileFailureReason reason) =>
+        reason == ProfileFailureReason.NotConfigured
+            ? "rounded-[var(--radius-card)] border border-warning/30 bg-warning-bg p-4 text-sm text-warning"
+            : "rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-4 text-sm text-danger";
 }

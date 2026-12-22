@@ -285,3 +285,46 @@ public static class PlaceFilterHelper
         !string.IsNullOrEmpty(source)
         && source.Contains(query, StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>
+/// Aggregate statistics computed for the currently ranked places.
+/// </summary>
+public sealed record RankingsStats(int TotalRanked, int TotalReviews, double AverageRating);
+
+/// <summary>
+/// Ordered rankings list and summary statistics produced by <see cref="PlaceRankingsHelper"/>.
+/// </summary>
+public sealed record PlaceRankingsResult(IReadOnlyList<PlaceSummary> RankedPlaces, RankingsStats Stats);
+
+/// <summary>
+/// Pure ranking and summary calculation for the Rankings page.
+/// </summary>
+public static class PlaceRankingsHelper
+{
+    public static PlaceRankingsResult Build(IReadOnlyList<PlaceSummary> places, string? category = null)
+    {
+        ArgumentNullException.ThrowIfNull(places);
+
+        bool hasCategory = PlaceFilterHelper.IsCategoryFilterActive(category);
+        string? normalizedCategory = hasCategory ? category!.Trim() : null;
+
+        List<PlaceSummary> ranked = places
+            .Where(place => place.ReviewCount > 0)
+            .Where(place => !hasCategory || string.Equals(place.Category, normalizedCategory, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(place => place.AverageRating)
+            .ThenByDescending(place => place.ReviewCount)
+            .ThenBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(place => place.PlaceId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        int totalRanked = ranked.Count;
+        int totalReviews = ranked.Sum(place => place.ReviewCount);
+        double averageRating = totalRanked > 0
+            ? Math.Round(ranked.Average(place => place.AverageRating), 2)
+            : 0.0;
+
+        return new PlaceRankingsResult(
+            ranked,
+            new RankingsStats(totalRanked, totalReviews, averageRating));
+    }
+}

@@ -78,6 +78,9 @@ public sealed class SupabaseAuthStateProvider : AuthenticationStateProvider, IDi
         return new AuthenticationState(CreatePrincipal(session));
     }
 
+    public void NotifySessionUpdated() =>
+        NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+
     public void Dispose()
     {
         if (_disposed)
