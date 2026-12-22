@@ -1,0 +1,156 @@
+@page "/"
+
+<div class="space-y-8">
+    <section aria-labelledby="swatches-heading">
+        <h2 id="swatches-heading" class="text-xl font-bold text-ink-primary lg:text-2xl">Brand &amp; Surface Color Swatches</h2>
+        <p class="mt-1 text-sm text-ink-secondary">Canonical PUP Design System tokens from <code class="font-mono text-[13px]">docs/DESIGN_SYSTEM.md</code>.</p>
+        <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            @foreach (var swatch in Swatches)
+            {
+                <div class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-3 shadow-card">
+                    <div class="h-14 rounded-lg border border-black/10" style="background-color: @swatch.Hex;" aria-hidden="true"></div>
+                    <p class="mt-2 break-all font-mono text-[11px] text-ink-secondary">@swatch.Token</p>
+                    <p class="text-sm font-semibold text-ink-primary">@swatch.Hex</p>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section aria-labelledby="pills-heading" class="rounded-[var(--radius-card)] border-[1.5px] border-cream-border bg-cream-card p-5 lg:p-6">
+        <h2 id="pills-heading" class="text-xl font-bold text-ink-primary lg:text-2xl">Semantic Pill Showcase</h2>
+        <p class="mt-1 text-sm text-ink-secondary">Mapped 1:1 from <code class="font-mono text-[13px]">Views/Styles/PlaceDetailsStyles.xaml</code>.</p>
+
+        <div class="mt-5 space-y-5">
+            <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Budget Pills</h3>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <span class="pill-base pill-price-low">@PlaceConstants.Budgets[0]</span>
+                    <span class="pill-base pill-price-mid">@PlaceConstants.Budgets[1]</span>
+                    <span class="pill-base pill-price-high">@PlaceConstants.Budgets[2]</span>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Venue Type Pills</h3>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @foreach (var venueType in PlaceConstants.VenueTypes)
+                    {
+                        <span class="pill-base pill-env">@venueType</span>
+                    }
+                </div>
+            </div>
+
+            <div class="grid gap-5 md:grid-cols-3">
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Category Pills</h3>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @foreach (var category in PlaceConstants.Categories)
+                        {
+                            <span class="pill-base pill-amenity">@category</span>
+                        }
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Amenity Pills</h3>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <span class="pill-base pill-amenity">WiFi</span>
+                        <span class="pill-base pill-amenity">Charging</span>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Payment Pills</h3>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        <span class="pill-base pill-payment">Cash</span>
+                        <span class="pill-base pill-payment">Online</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section aria-labelledby="typography-heading" class="space-y-5 rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-5 lg:p-6">
+        <div>
+            <h2 id="typography-heading" class="text-xl font-bold text-ink-primary lg:text-2xl">Typography &amp; Interactive Controls Specimen</h2>
+            <p class="mt-1 text-sm text-ink-secondary">Plus Jakarta Sans for display headings; Inter for body copy and controls.</p>
+        </div>
+
+        <div class="space-y-3">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Display H1 — Plus Jakarta Sans 800</p>
+                <p class="font-display text-3xl font-extrabold text-ink-primary lg:text-4xl">Find your next PUP study spot</p>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Display H2 — Plus Jakarta Sans 700</p>
+                <p class="font-display text-2xl font-bold text-ink-primary lg:text-3xl">Discover places near PUP Main Campus</p>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Display H3 — Plus Jakarta Sans 600</p>
+                <p class="font-display text-xl font-semibold text-ink-primary">Compare budgets, amenities, and venue types</p>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Body — Inter 400</p>
+                <p class="text-base text-ink-primary">Iskolar's Saan Tayo? helps PUP students discover, map, filter, save, and rate places around campus.</p>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Supporting — Inter 500</p>
+                <p class="text-sm font-medium text-ink-secondary">Every listing shows distance from the PUP Main Campus center, nearby budget ranges, and study-friendly amenities.</p>
+            </div>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Caption — Inter 400</p>
+                <p class="text-xs text-ink-muted">Coordinates verified against PUP Main Campus at @PlaceConstants.PupMainCampusLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture), @PlaceConstants.PupMainCampusLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture).</p>
+            </div>
+        </div>
+
+        <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Interactive Controls</h3>
+            <div class="mt-3 flex flex-wrap gap-3">
+                <button type="button"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright active:bg-pup-maroon-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Explore Map
+                </button>
+                <button type="button"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-gold-warm px-5 py-2.5 text-sm font-bold text-ink-primary transition-colors hover:brightness-95 active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    + Add New Place
+                </button>
+                <button type="button"
+                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    View Details
+                </button>
+                <button type="button" disabled
+                        class="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Save Place (Disabled)
+                </button>
+            </div>
+        </div>
+    </section>
+</div>
+
+@code {
+    private sealed record ColorSwatch(string Token, string Hex);
+
+    private static readonly IReadOnlyList<ColorSwatch> Swatches =
+    [
+        new("--color-pup-maroon", "#8B0000"),
+        new("--color-pup-maroon-bright", "#B11212"),
+        new("--color-pup-maroon-dark", "#660000"),
+        new("--color-pup-gold", "#FFD700"),
+        new("--color-pup-gold-warm", "#F4B400"),
+        new("--color-pup-gold-champion", "#F7B500"),
+        new("--color-cream-card", "#FFF7ED"),
+        new("--color-cream-border", "#FFCCCC"),
+        new("--color-canvas", "#F4F4F4"),
+        new("--color-surface-muted", "#F2F2F2"),
+        new("--color-surface-card", "#FFFFFF"),
+        new("--color-ink-primary", "#1F2937"),
+        new("--color-ink-secondary", "#555555"),
+        new("--color-ink-muted", "#666666"),
+        new("--color-success", "#2E7D32"),
+        new("--color-success-bg", "#E8F7EC"),
+        new("--color-rating-star", "#FBC02D"),
+        new("--color-save-star", "#F59E0B"),
+        new("--color-rank-silver", "#B0B7C3"),
+        new("--color-pill-ink", "#222222")
+    ];
+}
