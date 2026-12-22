@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore dependencies
+        run: dotnet restore IskolarsSaanTayo.slnx
+
+      - name: Build Debug
+        run: dotnet build IskolarsSaanTayo.slnx --no-restore
+
+      - name: Build Release
+        run: dotnet build IskolarsSaanTayo.slnx -c Release
+
+      - name: Run unit tests
+        run: dotnet test IskolarsSaanTayo.slnx --no-build
+
+  verify-web-publish-linux:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Vercel build script
+        run: ALLOW_EMPTY_ENV=1 bash scripts/vercel-build.sh
+
+      - name: Verify published web artifacts
+        run: |
+          test -f dist/wwwroot/index.html
+          test -s dist/wwwroot/css/app.min.css
+          test -f dist/wwwroot/_framework/blazor.webassembly.js
+          test ! -e dist/wwwroot/appsettings.json.br
+          test ! -e dist/wwwroot/appsettings.json.gz
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("dist/wwwroot/appsettings.json", "utf8"));
+            if (!cfg.Supabase || !cfg.GoogleMaps) {
+              throw new Error("Missing Supabase or GoogleMaps keys in dist/wwwroot/appsettings.json");
+            }
+          '
+
+      - name: Ensure tracked appsettings.json is untouched
+        run: git diff --exit-code IskolarsSaanTayo.Web/wwwroot/appsettings.json
