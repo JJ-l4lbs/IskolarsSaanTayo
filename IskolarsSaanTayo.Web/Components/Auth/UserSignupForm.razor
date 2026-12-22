@@ -1,0 +1,220 @@
+@inject ISupabaseAuthService AuthService
+
+<form class="space-y-4" @onsubmit="HandleSubmitAsync" novalidate>
+    @if (!AuthService.IsConfigured)
+    {
+        <div class="rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning" role="alert">
+            Supabase authentication is not configured for this environment. Add <code class="font-mono text-xs">Supabase:Url</code> and <code class="font-mono text-xs">Supabase:AnonKey</code> to <code class="font-mono text-xs">wwwroot/appsettings.json</code> to enable account creation.
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_confirmationMessage))
+    {
+        <div class="rounded-lg border border-success/30 bg-success-bg p-3 text-sm text-success" role="status">
+            @_confirmationMessage
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div id="signup-error" class="rounded-lg border border-danger/30 bg-danger-bg p-3 text-sm text-danger" role="alert">
+            @_errorMessage
+        </div>
+    }
+
+    <div>
+        <label for="signup-username" class="block text-sm font-semibold text-ink-primary">Username</label>
+        <input id="signup-username"
+               type="text"
+               @bind="_username"
+               @bind:event="oninput"
+               autocomplete="username"
+               disabled="@_isSubmitting"
+               aria-invalid="@(_usernameError is not null ? "true" : null)"
+               aria-describedby="@(_usernameError is not null ? "signup-username-help signup-username-error" : "signup-username-help")"
+               class="@InputClass(_usernameError is not null) mt-1" />
+        <p id="signup-username-help" class="mt-1 text-xs text-ink-muted">3–8 letters/numbers, starts with a letter</p>
+        @if (_usernameError is not null)
+        {
+            <p id="signup-username-error" class="mt-1 text-xs text-danger">@_usernameError</p>
+        }
+    </div>
+
+    <div>
+        <label for="signup-email" class="block text-sm font-semibold text-ink-primary">Email</label>
+        <input id="signup-email"
+               type="email"
+               @bind="_email"
+               @bind:event="oninput"
+               autocomplete="email"
+               disabled="@_isSubmitting"
+               aria-invalid="@(_emailError is not null ? "true" : null)"
+               aria-describedby="@(_emailError is not null ? "signup-email-error" : null)"
+               class="@InputClass(_emailError is not null) mt-1" />
+        @if (_emailError is not null)
+        {
+            <p id="signup-email-error" class="mt-1 text-xs text-danger">@_emailError</p>
+        }
+    </div>
+
+    <div>
+        <label for="signup-password" class="block text-sm font-semibold text-ink-primary">Password</label>
+        <div class="relative mt-1">
+            <input id="signup-password"
+                   type="@(_showPassword ? "text" : "password")"
+                   @bind="_password"
+                   @bind:event="oninput"
+                   autocomplete="new-password"
+                   disabled="@_isSubmitting"
+                   aria-invalid="@(_passwordError is not null ? "true" : null)"
+                   aria-describedby="@(_passwordError is not null ? "signup-password-help signup-password-error" : "signup-password-help")"
+                   class="@InputClass(_passwordError is not null) pr-16" />
+            <button type="button"
+                    @onclick="TogglePassword"
+                    aria-label="@(_showPassword ? "Hide password" : "Show password")"
+                    aria-pressed="@(_showPassword ? "true" : "false")"
+                    class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-lg px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                @(_showPassword ? "Hide" : "Show")
+            </button>
+        </div>
+        <p id="signup-password-help" class="mt-1 text-xs text-ink-muted">At least 6 characters</p>
+        @if (_passwordError is not null)
+        {
+            <p id="signup-password-error" class="mt-1 text-xs text-danger">@_passwordError</p>
+        }
+    </div>
+
+    <div>
+        <label for="signup-confirm-password" class="block text-sm font-semibold text-ink-primary">Confirm Password</label>
+        <div class="relative mt-1">
+            <input id="signup-confirm-password"
+                   type="@(_showConfirmPassword ? "text" : "password")"
+                   @bind="_confirmPassword"
+                   @bind:event="oninput"
+                   autocomplete="new-password"
+                   disabled="@_isSubmitting"
+                   aria-invalid="@(_confirmPasswordError is not null ? "true" : null)"
+                   aria-describedby="@(_confirmPasswordError is not null ? "signup-confirm-password-error" : null)"
+                   class="@InputClass(_confirmPasswordError is not null) pr-16" />
+            <button type="button"
+                    @onclick="ToggleConfirmPassword"
+                    aria-label="@(_showConfirmPassword ? "Hide confirm password" : "Show confirm password")"
+                    aria-pressed="@(_showConfirmPassword ? "true" : "false")"
+                    class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-lg px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                @(_showConfirmPassword ? "Hide" : "Show")
+            </button>
+        </div>
+        @if (_confirmPasswordError is not null)
+        {
+            <p id="signup-confirm-password-error" class="mt-1 text-xs text-danger">@_confirmPasswordError</p>
+        }
+    </div>
+
+    <button type="submit"
+            disabled="@_isSubmitting"
+            class="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright active:bg-pup-maroon-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+        @if (_isSubmitting)
+        {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
+            <span>Creating account...</span>
+        }
+        else
+        {
+            <span>Create Account</span>
+        }
+    </button>
+</form>
+
+@code {
+    [Parameter]
+    public EventCallback OnAuthenticated { get; set; }
+
+    private string _username = string.Empty;
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string? _usernameError;
+    private string? _emailError;
+    private string? _passwordError;
+    private string? _confirmPasswordError;
+    private string? _errorMessage;
+    private string? _confirmationMessage;
+    private bool _showPassword;
+    private bool _showConfirmPassword;
+    private bool _isSubmitting;
+
+    private void TogglePassword()
+    {
+        _showPassword = !_showPassword;
+    }
+
+    private void ToggleConfirmPassword()
+    {
+        _showConfirmPassword = !_showConfirmPassword;
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+        _confirmationMessage = null;
+
+        _usernameError = UsernameValidator.IsValid(_username)
+            ? null
+            : "Username must be 3–8 letters/numbers, start with a letter, and not start with \"admin\".";
+        _emailError = EmailValidator.IsValid(_email) ? null : "Enter a valid email address.";
+        _passwordError = PasswordValidator.IsValid(_password) && _password.Trim().Length >= 6
+            ? null
+            : "Password must be at least 6 characters.";
+        _confirmPasswordError = string.Equals(_password, _confirmPassword, StringComparison.Ordinal)
+            ? null
+            : "Passwords do not match.";
+
+        if (_usernameError is not null
+            || _emailError is not null
+            || _passwordError is not null
+            || _confirmPasswordError is not null)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            WebAuthResult result = await AuthService.SignUpAsync(_username, _email, _password, _confirmPassword);
+
+            if (result.Succeeded && result.RequiresEmailConfirmation)
+            {
+                _username = string.Empty;
+                _email = string.Empty;
+                _password = string.Empty;
+                _confirmPassword = string.Empty;
+                _confirmationMessage = result.Message;
+                return;
+            }
+
+            if (result.Succeeded)
+            {
+                _password = string.Empty;
+                _confirmPassword = string.Empty;
+                await OnAuthenticated.InvokeAsync();
+                return;
+            }
+
+            _errorMessage = result.Message;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private static string InputClass(bool hasError) =>
+        "block min-h-[44px] w-full rounded-lg border bg-surface-card px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 "
+        + (hasError ? "border-danger" : "border-black/15");
+}

@@ -1,0 +1,201 @@
+@page "/auth/admin"
+@layout AuthLayout
+@inject ISupabaseAuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Admin Sign In — Iskolar's Saan Tayo?</PageTitle>
+
+<section aria-labelledby="admin-auth-heading" class="space-y-5">
+    <div class="space-y-2">
+        <a href="/auth"
+           class="inline-flex min-h-[44px] cursor-pointer items-center rounded-[var(--radius-pill)] text-sm font-semibold text-pup-maroon underline-offset-2 hover:text-pup-maroon-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            &larr; Change Account Type
+        </a>
+        <div>
+            <span class="inline-flex items-center rounded-full bg-pup-gold-warm px-3 py-1 text-xs font-bold uppercase tracking-wide text-ink-primary">Admin Access</span>
+        </div>
+        <h1 id="admin-auth-heading" class="font-display text-2xl font-extrabold text-ink-primary">Admin Sign In</h1>
+    </div>
+
+    @if (!AuthService.IsConfigured)
+    {
+        <div class="rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning" role="alert">
+            Supabase authentication is not configured for this environment. Add <code class="font-mono text-xs">Supabase:Url</code> and <code class="font-mono text-xs">Supabase:AnonKey</code> to <code class="font-mono text-xs">wwwroot/appsettings.json</code> to enable admin sign in.
+        </div>
+    }
+
+    <form class="space-y-4" @onsubmit="HandleSubmitAsync" novalidate>
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div id="admin-login-error" class="rounded-lg border border-danger/30 bg-danger-bg p-3 text-sm text-danger" role="alert">
+                @_errorMessage
+            </div>
+        }
+
+        <div>
+            <label for="admin-identifier" class="block text-sm font-semibold text-ink-primary">Username or Email</label>
+            <input id="admin-identifier"
+                   type="text"
+                   @bind="_identifier"
+                   @bind:event="oninput"
+                   autocomplete="username"
+                   disabled="@_isSubmitting"
+                   aria-invalid="@(_identifierError is not null ? "true" : null)"
+                   aria-describedby="@(_identifierError is not null ? "admin-identifier-error" : null)"
+                   class="@InputClass(_identifierError is not null) mt-1" />
+            @if (_identifierError is not null)
+            {
+                <p id="admin-identifier-error" class="mt-1 text-xs text-danger">@_identifierError</p>
+            }
+        </div>
+
+        <div>
+            <label for="admin-password" class="block text-sm font-semibold text-ink-primary">Password</label>
+            <div class="relative mt-1">
+                <input id="admin-password"
+                       type="@(_showPassword ? "text" : "password")"
+                       @bind="_password"
+                       @bind:event="oninput"
+                       autocomplete="current-password"
+                       disabled="@_isSubmitting"
+                       aria-invalid="@(_passwordError is not null ? "true" : null)"
+                       aria-describedby="@(_passwordError is not null ? "admin-password-error" : null)"
+                       class="@InputClass(_passwordError is not null) pr-16" />
+                <button type="button"
+                        @onclick="TogglePassword"
+                        aria-label="@(_showPassword ? "Hide password" : "Show password")"
+                        aria-pressed="@(_showPassword ? "true" : "false")"
+                        class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-lg px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    @(_showPassword ? "Hide" : "Show")
+                </button>
+            </div>
+            @if (_passwordError is not null)
+            {
+                <p id="admin-password-error" class="mt-1 text-xs text-danger">@_passwordError</p>
+            }
+        </div>
+
+        <div>
+            <label for="admin-code" class="block text-sm font-semibold text-ink-primary">Admin Code</label>
+            <div class="relative mt-1">
+                <input id="admin-code"
+                       type="@(_showAdminCode ? "text" : "password")"
+                       @bind="_adminCode"
+                       @bind:event="oninput"
+                       autocomplete="one-time-code"
+                       disabled="@_isSubmitting"
+                       aria-invalid="@(_adminCodeError is not null ? "true" : null)"
+                       aria-describedby="@(_adminCodeError is not null ? "admin-code-error" : null)"
+                       class="@InputClass(_adminCodeError is not null) pr-16" />
+                <button type="button"
+                        @onclick="ToggleAdminCode"
+                        aria-label="@(_showAdminCode ? "Hide admin access code" : "Show admin access code")"
+                        aria-pressed="@(_showAdminCode ? "true" : "false")"
+                        class="absolute inset-y-0 right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-r-lg px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    @(_showAdminCode ? "Hide" : "Show")
+                </button>
+            </div>
+            @if (_adminCodeError is not null)
+            {
+                <p id="admin-code-error" class="mt-1 text-xs text-danger">@_adminCodeError</p>
+            }
+        </div>
+
+        <button type="submit"
+                disabled="@_isSubmitting"
+                class="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-pup-gold-warm px-5 py-2.5 text-sm font-bold text-ink-primary transition-colors hover:brightness-95 active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+            @if (_isSubmitting)
+            {
+                <span class="h-4 w-4 animate-spin rounded-full border-2 border-ink-primary/30 border-t-ink-primary" aria-hidden="true"></span>
+                <span>Verifying admin access...</span>
+            }
+            else
+            {
+                <span>Sign In as Admin</span>
+            }
+        </button>
+    </form>
+</section>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private string _identifier = string.Empty;
+    private string _password = string.Empty;
+    private string _adminCode = string.Empty;
+    private string? _identifierError;
+    private string? _passwordError;
+    private string? _adminCodeError;
+    private string? _errorMessage;
+    private bool _showPassword;
+    private bool _showAdminCode;
+    private bool _isSubmitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is null)
+        {
+            return;
+        }
+
+        AuthenticationState state = await AuthenticationStateTask;
+        if (state.User.Identity?.IsAuthenticated == true && state.User.IsInRole("admin"))
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+
+    private void TogglePassword()
+    {
+        _showPassword = !_showPassword;
+    }
+
+    private void ToggleAdminCode()
+    {
+        _showAdminCode = !_showAdminCode;
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+        _identifierError = string.IsNullOrWhiteSpace(_identifier) ? "Enter your username or email." : null;
+        _passwordError = PasswordValidator.IsValid(_password) ? null : "Enter your password.";
+        _adminCodeError = string.IsNullOrWhiteSpace(_adminCode) ? "Enter the admin access code." : null;
+
+        if (_identifierError is not null || _passwordError is not null || _adminCodeError is not null)
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            WebAuthResult result = await AuthService.SignInAdminAsync(_identifier, _password, _adminCode);
+
+            if (result.Succeeded)
+            {
+                _password = string.Empty;
+                _adminCode = string.Empty;
+                Navigation.NavigateTo("/");
+                return;
+            }
+
+            _errorMessage = result.Message;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private static string InputClass(bool hasError) =>
+        "block min-h-[44px] w-full rounded-lg border bg-surface-card px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 "
+        + (hasError ? "border-danger" : "border-black/15");
+}

@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\IskolarsSaanTayo.csproj" />
     <ProjectReference Include="..\IskolarsSaanTayo.Core\IskolarsSaanTayo.Core.csproj" />
+    <ProjectReference Include="..\IskolarsSaanTayo.Web\IskolarsSaanTayo.Web.csproj" />
   </ItemGroup>
 
 </Project>

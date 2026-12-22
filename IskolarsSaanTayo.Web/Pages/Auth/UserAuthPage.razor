@@ -1,0 +1,93 @@
+@page "/auth/user"
+@layout AuthLayout
+@inject NavigationManager Navigation
+
+<PageTitle>User Access — Iskolar's Saan Tayo?</PageTitle>
+
+<section aria-labelledby="user-auth-heading" class="space-y-5">
+    <div class="space-y-1">
+        <a href="/auth"
+           class="inline-flex min-h-[44px] cursor-pointer items-center rounded-[var(--radius-pill)] text-sm font-semibold text-pup-maroon underline-offset-2 hover:text-pup-maroon-bright hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+            &larr; Change Account Type
+        </a>
+        <h1 id="user-auth-heading" class="font-display text-2xl font-extrabold text-ink-primary">User Access</h1>
+    </div>
+
+    <div role="tablist" aria-label="User access mode" class="grid grid-cols-2 gap-1 rounded-[var(--radius-pill)] bg-surface-muted p-1">
+        <button type="button"
+                role="tab"
+                id="user-login-tab"
+                aria-selected="@(_activeTab == UserAuthTab.Login ? "true" : "false")"
+                aria-controls="user-login-panel"
+                tabindex="@(_activeTab == UserAuthTab.Login ? "0" : "-1")"
+                @onclick="() => SelectTab(UserAuthTab.Login)"
+                class="@TabClass(UserAuthTab.Login)">
+            Log In
+        </button>
+        <button type="button"
+                role="tab"
+                id="user-signup-tab"
+                aria-selected="@(_activeTab == UserAuthTab.SignUp ? "true" : "false")"
+                aria-controls="user-signup-panel"
+                tabindex="@(_activeTab == UserAuthTab.SignUp ? "0" : "-1")"
+                @onclick="() => SelectTab(UserAuthTab.SignUp)"
+                class="@TabClass(UserAuthTab.SignUp)">
+            Sign Up
+        </button>
+    </div>
+
+    @if (_activeTab == UserAuthTab.Login)
+    {
+        <div id="user-login-panel" role="tabpanel" aria-labelledby="user-login-tab">
+            <UserLoginForm OnAuthenticated="GoHome" />
+        </div>
+    }
+    else
+    {
+        <div id="user-signup-panel" role="tabpanel" aria-labelledby="user-signup-tab">
+            <UserSignupForm OnAuthenticated="GoHome" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum UserAuthTab
+    {
+        Login,
+        SignUp
+    }
+
+    private UserAuthTab _activeTab = UserAuthTab.Login;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is null)
+        {
+            return;
+        }
+
+        AuthenticationState state = await AuthenticationStateTask;
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("/");
+        }
+    }
+
+    private void SelectTab(UserAuthTab tab)
+    {
+        _activeTab = tab;
+    }
+
+    private void GoHome()
+    {
+        Navigation.NavigateTo("/");
+    }
+
+    private string TabClass(UserAuthTab tab) =>
+        _activeTab == tab
+            ? "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-surface-card px-4 py-2 text-sm font-semibold text-pup-maroon shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"
+            : "inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-4 py-2 text-sm font-medium text-ink-secondary hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2";
+}
