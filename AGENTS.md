@@ -32,3 +32,8 @@
 3. **No Silent Failures:** Do not suppress compiler/nullable warnings (`#pragma warning disable`) or delete failing tests to make builds pass.
 4. **Reset Over Compact:** Finish one scoped spec per session, then start a fresh session to preserve prompt caching and prevent context rot.
 5. **No Secrets or Build Artifacts:** Never commit `bin/`, `obj/`, `z-temp/`, or local secret files.
+6. **Spec Naming Convention:** Every spec in `docs/specs/` MUST be named `<TYPE>-<NNN>-<short-description>.md` (excluding `TEMPLATE.md`):
+   - `<TYPE>`: `FEAT` (feature/enhancement), `BUG` (bug fix), or `DOCS` (documentation update).
+   - `<NNN>`: 3-digit zero-padded global sequence number (`001`, `002`, `003`, ...) computed by scanning all existing specs in `docs/specs/` and incrementing the highest existing number by 1 (start at `001` if none exist).
+   - `<short-description>`: lowercase kebab-case (e.g., `FEAT-001-short-description.md`, `BUG-002-login-error-state.md`, `DOCS-003-setup-guide.md`).
+   - Companion UI blueprint files share the parent spec's exact prefix and number with a `-ui.md` suffix (`<TYPE>-<NNN>-<short-description>-ui.md`) and do not consume a new sequence number.
