@@ -23,6 +23,6 @@
 - **Accessibility & Keyboard Flow:** [`AutomationProperties.Name`, `TabIndex`, `Cursor="Hand"`, contrast]
 
 ## 5. Acceptance Criteria (Definition of Done)
-- [ ] Build passes with 0 errors and 0 warnings (`dotnet build IskolarsSaanTayo.csproj`)
-- [ ] All unit tests pass (`dotnet test` — when test project is present)
+- [ ] Build passes with 0 errors and 0 warnings (`dotnet build IskolarsSaanTayo.slnx`)
+- [ ] All unit tests pass (`dotnet test IskolarsSaanTayo.slnx`)
 - [ ] Verified in app UI (for Antigravity verification step)

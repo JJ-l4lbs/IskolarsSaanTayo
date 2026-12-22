@@ -10,12 +10,26 @@ namespace IskolarsSaanTayo.Storage.Impl;
 
 public class JsonPlaceRatingStorageService : IPlaceRatingStorageService
 {
-    private static readonly string BaseDir = Path.Combine(AppContext.BaseDirectory, "data", "place-ratings");
+    private readonly string _baseDir;
     private const string FileName = "ratings.json";
 
-    private static string ResolveFile(string placeId)
+    public JsonPlaceRatingStorageService() : this(Path.Combine(AppContext.BaseDirectory, "data", "place-ratings"))
     {
-        return Path.Combine(BaseDir, placeId, FileName);
+    }
+
+    public JsonPlaceRatingStorageService(string baseDir)
+    {
+        if (string.IsNullOrWhiteSpace(baseDir))
+        {
+            throw new ArgumentException("Base directory cannot be null or whitespace", nameof(baseDir));
+        }
+
+        _baseDir = baseDir;
+    }
+
+    private string ResolveFile(string placeId)
+    {
+        return Path.Combine(_baseDir, placeId, FileName);
     }
 
     public List<PlaceRating> LoadRatings(string placeId)

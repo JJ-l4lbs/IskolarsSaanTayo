@@ -9,11 +9,12 @@
 - **Install / Restore:** `dotnet restore IskolarsSaanTayo.slnx`
 - **Run App (Dev):** `dotnet run --project IskolarsSaanTayo.csproj`
 - **Build / Typecheck:** `dotnet build IskolarsSaanTayo.slnx` *(must pass with 0 errors and 0 warnings; Release: `dotnet build IskolarsSaanTayo.slnx -c Release`)*
-- **Unit Tests:** None configured yet *(when a test `.csproj` is added, run `dotnet test`)*.
+- **Unit Tests:** `dotnet test IskolarsSaanTayo.slnx`
 
 ## Directory Map
 - `App.xaml(.cs)`, `MainWindow.xaml(.cs)` — WPF entry point, shared resources, and main window shell
 - `Views/` — XAML views (`Auth/`, `Dashboard/`, `Styles/`)
+- `IskolarsSaanTayo.Tests/` — xUnit unit tests (`Validation/`, `Json/`, `Storage/`)
 - `Models/` — Domain models (`Admin`, `User`, `Place`, `PlaceRating`, `UserProfile`)
 - `Services/` — Auth, session, ratings, image utilities, and `PlaceDataNotifier`
 - `Storage/` — JSON file storage interfaces and `Impl/` implementations
