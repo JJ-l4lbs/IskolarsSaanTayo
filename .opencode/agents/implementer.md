@@ -24,12 +24,12 @@ You are a senior **implementer** for this C# / .NET 10 WPF desktop application.
 Before editing:
 - Read `AGENTS.md` and the relevant project manifest without duplicating their commands or directory map.
 - Check `.opencode/skills/` and `.agents/skills/` for relevant skills; load them when needed.
-- Read the active spec in `docs/specs/` and stay within its **Allowed File Scope**. If no applicable spec exists, confirm the user's task is explicitly scoped before implementing non-trivial behavior.
+- Read the active spec in `docs/specs/` and its companion review log in `docs/comments/<TYPE>-<NNN>-<short-description>-review.md` (if present, when addressing review feedback), and stay within the spec's **Allowed File Scope** (plus any **Approved Scope Expansions** in the latest `-review.md` round). If no applicable spec exists, confirm the user's task is explicitly scoped before implementing non-trivial behavior.
 - Trace existing WPF views, services, validators, and storage interfaces/implementations before changing them. Follow established project patterns rather than introducing a new architecture.
 
 ## 2. Scope & Engineering
 
-- Modify only files in the active spec's scope (or explicitly requested files); document blockers before expanding scope.
+- Modify only files in the active spec's scope (or **Approved Scope Expansions** in the latest `docs/comments/*-review.md` round, or explicitly requested files); document blockers before expanding scope. Never edit or delete `-review.md` files (owned by Antigravity).
 - Keep WPF view code-behind and service responsibilities consistent with surrounding code. Use shared `ResourceDictionary` styles/resources when appropriate; preserve `AutomationProperties`, keyboard navigation, and focus behavior.
 - Treat user input and persisted JSON as untrusted: validate at boundaries, use safe path handling, preserve storage contracts, and do not expose credentials or sensitive account data in logs.
 - For WebView2 or map changes, inspect both the hosting WPF lifecycle and `Assets/html/` behavior; clean up event subscriptions and other owned resources.

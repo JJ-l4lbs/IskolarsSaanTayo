@@ -24,11 +24,12 @@
 - `Assets/html/` — Interactive PUP campus map (`pup_map.html`, Leaflet + OSM)
 - `data/` — Local JSON data and place images (copied to output on build)
 - `docs/specs/` — Active feature specs (frozen contracts written by Antigravity)
+- `docs/comments/` — Per-spec code review logs written by Antigravity (`<TYPE>-<NNN>-<short-description>-review.md`)
 - `docs/adr/` — Architecture Decision Records (historical "why")
 
 ## Hard Rules for All Agents
 1. **Spec First:** Never implement a non-trivial feature without reading its active spec in `docs/specs/`.
-2. **Scoped Diffs:** Only modify files listed in the spec's "Allowed File Scope" unless a blocker is explicitly documented.
+2. **Scoped Diffs:** Only modify files listed in the spec's "Allowed File Scope" (or **Approved Scope Expansions** in the latest round of its companion `docs/comments/<TYPE>-<NNN>-<short-description>-review.md` file) unless a blocker is explicitly documented. OpenCode agents must never edit or delete `-review.md` files (owned by Antigravity).
 3. **No Silent Failures:** Do not suppress compiler/nullable warnings (`#pragma warning disable`) or delete failing tests to make builds pass.
 4. **Reset Over Compact:** Finish one scoped spec per session, then start a fresh session to preserve prompt caching and prevent context rot.
 5. **No Secrets or Build Artifacts:** Never commit `bin/`, `obj/`, `z-temp/`, or local secret files.
@@ -36,4 +37,4 @@
    - `<TYPE>`: `FEAT` (feature/enhancement), `BUG` (bug fix), or `DOCS` (documentation update).
    - `<NNN>`: 3-digit zero-padded global sequence number (`001`, `002`, `003`, ...) computed by scanning all existing specs in `docs/specs/` and incrementing the highest existing number by 1 (start at `001` if none exist).
    - `<short-description>`: lowercase kebab-case (e.g., `FEAT-001-short-description.md`, `BUG-002-login-error-state.md`, `DOCS-003-setup-guide.md`).
-   - Companion UI blueprint files share the parent spec's exact prefix and number with a `-ui.md` suffix (`<TYPE>-<NNN>-<short-description>-ui.md`) and do not consume a new sequence number.
+   - Companion UI blueprint files (`docs/specs/<TYPE>-<NNN>-<short-description>-ui.md`) and companion review logs (`docs/comments/<TYPE>-<NNN>-<short-description>-review.md`) share the parent spec's exact prefix and number and do not consume a new sequence number.

@@ -17,6 +17,7 @@ Analyze incoming feature requests, enhancements, and bug reports against the rea
    - `<TYPE>`: `FEAT` (feature/enhancement), `BUG` (bug fix), or `DOCS` (documentation update).
    - `<NNN>`: 3-digit zero-padded global sequence number (`001`, `002`, `003`, ...) determined by scanning all existing specs in `docs/specs/` and incrementing the highest existing number by 1 (`001` if none exist).
    - `<short-description>`: lowercase kebab-case (e.g., `FEAT-001-short-description.md`).
+   - Companion UI blueprint files (`docs/specs/<TYPE>-<NNN>-<short-description>-ui.md`) and companion review logs (`docs/comments/<TYPE>-<NNN>-<short-description>-review.md`) share the parent spec's exact prefix and number and do not consume a new sequence number.
 
 ---
 
@@ -40,8 +41,8 @@ Establish: current behavior, required change, affected files, edge cases, and ve
 
 ### Step 3. Scope, Decompose, Number & Check Duplicates
 
-- **Duplicate Check:** Scan `docs/specs/` to ensure no active spec already covers the same scope. If one exists, update or reference it instead of creating a duplicate.
-- **Next Spec Number:** Scan `docs/specs/` for existing `<TYPE>-<NNN>-*.md` files, take the highest `<NNN>`, and increment by 1 (`001` if none exist). When decomposing into sequential specs, assign consecutive numbers (`NNN`, `NNN+1`, ...).
+- **Duplicate Check:** Scan `docs/specs/` to ensure no active spec already covers the same scope (ignore companion `-ui.md` files; review logs live in `docs/comments/`). If one exists, update or reference it instead of creating a duplicate.
+- **Next Spec Number:** Scan `docs/specs/` for existing `<TYPE>-<NNN>-*.md` files (companion `-ui.md` files in `docs/specs/` and `-review.md` files in `docs/comments/` share their parent's `<NNN>` and do not increment it), take the highest `<NNN>`, and increment by 1 (`001` if none exist). When decomposing into sequential specs, assign consecutive numbers (`NNN`, `NNN+1`, ...).
 - **Ambiguity Handling:**
   - *Minor ambiguities:* Pick the smallest reasonable scope aligned with existing codebase conventions and document it under `#### Assumptions & Open Questions`.
   - *Critical blockers / missing requirements:* Ask the user concise clarifying questions before freezing the spec (`Status: Ready for OpenCode`).

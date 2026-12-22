@@ -22,7 +22,7 @@ You own visual hierarchy, styling, accessibility, and interaction quality for th
 ## 1. Discovery First
 
 Before designing or editing:
-- Read `AGENTS.md`, the active spec's **Allowed File Scope**, existing XAML views, and `App.xaml` resource dictionaries.
+- Read `AGENTS.md`, the active spec's **Allowed File Scope**, any open UI/UX findings in `docs/comments/<TYPE>-<NNN>-<short-description>-review.md` (if present), existing XAML views, and `App.xaml` resource dictionaries. Never edit or delete `-review.md` files (owned by Antigravity).
 - Inspect current reusable styles in `Views/Styles/` before adding or changing visual resources. Match established patterns; do not assume a broader token system exists.
 - Check relevant skills in `.opencode/skills/` or `.agents/skills/` and load them when needed.
 
