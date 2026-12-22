@@ -1,5 +1,6 @@
 using IskolarsSaanTayo.Web;
 using IskolarsSaanTayo.Web.Services.Auth;
+using IskolarsSaanTayo.Web.Services.UI;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -19,6 +20,7 @@ SupabaseOptions supabaseOptions = new()
 builder.Services.AddSingleton(supabaseOptions);
 builder.Services.AddScoped<ISessionStorage, BrowserSessionStorage>();
 builder.Services.AddScoped<ISupabaseAuthService, SupabaseAuthService>();
+builder.Services.AddScoped<IToastService, ToastService>();
 builder.Services.AddScoped<SupabaseAuthStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<SupabaseAuthStateProvider>());
 builder.Services.AddAuthorizationCore();

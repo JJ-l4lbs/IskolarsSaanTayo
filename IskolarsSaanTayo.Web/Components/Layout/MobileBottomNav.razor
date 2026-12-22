@@ -1,0 +1,141 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized Context="authState">
+        @{
+            bool isAdmin = authState.User.IsInRole("admin");
+            string gridClass = isAdmin ? "grid-cols-5" : "grid-cols-4";
+        }
+        <nav aria-label="Mobile navigation" class="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-surface-card pb-[env(safe-area-inset-bottom)] shadow-overlay lg:hidden">
+            <div class="mx-auto grid max-w-xl @gridClass">
+                <a href="/" aria-current="@(IsMapActive ? "page" : null)" class="@GetTabClass(IsMapActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20V6.5Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 4v13.5M15.5 6.5V20" />
+                    </svg>
+                    <span>Map</span>
+                    @if (IsMapActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/browse" aria-current="@(IsBrowseActive ? "page" : null)" class="@GetTabClass(IsBrowseActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <circle cx="10.8" cy="10.8" r="6.8" />
+                        <path stroke-linecap="round" d="m16 16 4.5 4.5" />
+                    </svg>
+                    <span>Browse</span>
+                    @if (IsBrowseActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/rankings" aria-current="@(IsRankingsActive ? "page" : null)" class="@GetTabClass(IsRankingsActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 20V11h4v9H5Zm5 0V5h4v15h-4Zm5 0v-7h4v7h-4Z" />
+                    </svg>
+                    <span>Rankings</span>
+                    @if (IsRankingsActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/profile" aria-current="@(IsProfileActive ? "page" : null)" class="@GetTabClass(IsProfileActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 20c.7-3.3 3.2-5 7-5s6.3 1.7 7 5" />
+                    </svg>
+                    <span>Profile</span>
+                    @if (IsProfileActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                @if (isAdmin)
+                {
+                    <a href="/admin" aria-current="@(IsAdminActive ? "page" : null)" class="@GetTabClass(IsAdminActive)">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4" />
+                        </svg>
+                        <span>Admin</span>
+                        @if (IsAdminActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                    </a>
+                }
+            </div>
+        </nav>
+    </Authorized>
+    <NotAuthorized>
+        <nav aria-label="Mobile navigation" class="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-surface-card pb-[env(safe-area-inset-bottom)] shadow-overlay lg:hidden">
+            <div class="mx-auto grid max-w-xl grid-cols-4">
+                <a href="/" aria-current="@(IsMapActive ? "page" : null)" class="@GetTabClass(IsMapActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20V6.5Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 4v13.5M15.5 6.5V20" />
+                    </svg>
+                    <span>Map</span>
+                    @if (IsMapActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/browse" aria-current="@(IsBrowseActive ? "page" : null)" class="@GetTabClass(IsBrowseActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <circle cx="10.8" cy="10.8" r="6.8" />
+                        <path stroke-linecap="round" d="m16 16 4.5 4.5" />
+                    </svg>
+                    <span>Browse</span>
+                    @if (IsBrowseActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/rankings" aria-current="@(IsRankingsActive ? "page" : null)" class="@GetTabClass(IsRankingsActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 20V11h4v9H5Zm5 0V5h4v15h-4Zm5 0v-7h4v7h-4Z" />
+                    </svg>
+                    <span>Rankings</span>
+                    @if (IsRankingsActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+                <a href="/profile" aria-current="@(IsProfileActive ? "page" : null)" class="@GetTabClass(IsProfileActive)">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                        <circle cx="12" cy="8" r="3.5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 20c.7-3.3 3.2-5 7-5s6.3 1.7 7 5" />
+                    </svg>
+                    <span>Profile</span>
+                    @if (IsProfileActive) { <span aria-hidden="true" class="absolute inset-x-0 top-0 h-0.5 bg-pup-maroon"></span> }
+                </a>
+            </div>
+        </nav>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private string _currentPath = string.Empty;
+
+    private bool IsMapActive => _currentPath.Length == 0 || _currentPath.Equals("map", StringComparison.OrdinalIgnoreCase);
+    private bool IsBrowseActive => _currentPath.Equals("browse", StringComparison.OrdinalIgnoreCase);
+    private bool IsRankingsActive => _currentPath.Equals("rankings", StringComparison.OrdinalIgnoreCase);
+    private bool IsProfileActive => _currentPath.Equals("profile", StringComparison.OrdinalIgnoreCase);
+    private bool IsAdminActive => _currentPath.Equals("admin", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        UpdateCurrentPath();
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private static string GetTabClass(bool isActive) =>
+        isActive
+            ? "relative inline-flex min-h-[56px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-pup-maroon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-inset"
+            : "relative inline-flex min-h-[56px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[11px] text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-inset";
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(() =>
+        {
+            UpdateCurrentPath();
+            StateHasChanged();
+        });
+    }
+
+    private void UpdateCurrentPath()
+    {
+        string relativePath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        int queryIndex = relativePath.IndexOfAny(['?', '#']);
+        if (queryIndex >= 0)
+        {
+            relativePath = relativePath[..queryIndex];
+        }
+
+        _currentPath = relativePath.Trim('/');
+    }
+}

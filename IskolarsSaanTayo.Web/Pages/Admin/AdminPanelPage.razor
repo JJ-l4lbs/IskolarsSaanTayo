@@ -1,0 +1,35 @@
+@page "/admin"
+
+<PageTitle>Admin Panel — Iskolar's Saan Tayo?</PageTitle>
+
+<AuthorizeView Roles="admin">
+    <Authorized>
+        <section aria-labelledby="admin-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
+            <p class="text-sm font-bold uppercase tracking-wide text-pup-maroon">Administration</p>
+            <h1 id="admin-heading" class="mt-2 font-display text-3xl font-extrabold text-ink-primary">Admin Panel</h1>
+            <p class="mt-3 max-w-2xl text-base leading-7 text-ink-secondary">
+                Place and listing management tools are coming soon.
+            </p>
+            <a href="/"
+               class="mt-6 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                Back to Map
+            </a>
+        </section>
+    </Authorized>
+    <NotAuthorized>
+        <section aria-labelledby="admin-denied-heading" class="rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 shadow-card lg:p-10">
+            <h1 id="admin-denied-heading" class="font-display text-2xl font-extrabold text-ink-primary">Admin Access Required</h1>
+            <p class="mt-2 text-sm leading-6 text-ink-secondary">Sign in with an administrator account to access this panel.</p>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <a href="/auth/admin"
+                   class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Sign in as Admin
+                </a>
+                <a href="/"
+                   class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-cream-border bg-cream-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    Back to Map
+                </a>
+            </div>
+        </section>
+    </NotAuthorized>
+</AuthorizeView>
