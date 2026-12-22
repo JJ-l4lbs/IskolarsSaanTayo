@@ -29,6 +29,8 @@ GoogleMapsOptions googleMapsOptions = new()
 
 builder.Services.AddSingleton(googleMapsOptions);
 builder.Services.AddScoped<IPlaceService, SupabasePlaceService>();
+builder.Services.AddScoped<IRatingService, SupabaseRatingService>();
+builder.Services.AddScoped<ISavedPlaceService, SupabaseSavedPlaceService>();
 builder.Services.AddScoped<ISessionStorage, BrowserSessionStorage>();
 builder.Services.AddScoped<ISupabaseAuthService, SupabaseAuthService>();
 builder.Services.AddScoped<IToastService, ToastService>();

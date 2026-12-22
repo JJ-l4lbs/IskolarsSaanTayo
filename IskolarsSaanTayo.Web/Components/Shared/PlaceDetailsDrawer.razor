@@ -1,0 +1,891 @@
+@using System.Globalization
+@implements IDisposable
+@inject IRatingService RatingService
+@inject IToastService ToastService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="fixed inset-0 z-50 flex justify-end"
+     tabindex="-1"
+     @ref="_dialogElement"
+     @onkeydown="OnKeyDown">
+    <div class="absolute inset-0 bg-black/40" @onclick="CloseAsync" aria-hidden="true"></div>
+
+    <div role="dialog"
+         aria-modal="true"
+         aria-labelledby="place-details-title"
+         class="relative flex h-full w-full flex-col bg-surface-card shadow-overlay lg:max-w-[480px]">
+        <header class="flex shrink-0 items-start justify-between gap-2 border-b border-cream-border bg-cream-card p-3">
+            <div class="min-w-0 flex-1 pt-2.5">
+                <p class="text-xs font-bold uppercase tracking-wide text-pup-maroon">Place details</p>
+                <h2 id="place-details-title" class="mt-1 break-words font-display text-xl font-extrabold leading-tight text-ink-primary">@Place.Name</h2>
+            </div>
+            <button type="button"
+                    @onclick="CloseAsync"
+                    aria-label="Close place details"
+                    class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-pup-maroon/10 hover:text-pup-maroon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                    <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </header>
+
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div class="relative aspect-video w-full overflow-hidden bg-pup-maroon/10">
+                @if (ShowPhoto)
+                {
+                    <img src="@Place.PhotoUrl"
+                         alt="@($"{Place.Name} photo")"
+                         loading="lazy"
+                         decoding="async"
+                         @onerror="OnPhotoError"
+                         class="h-full w-full object-cover" />
+                    <span class="absolute bottom-3 left-3 rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white shadow-card">@CategoryLabel</span>
+                }
+                else
+                {
+                    <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-pup-maroon/10 px-6 text-center"
+                         role="img"
+                         aria-label="No photo available for @Place.Name">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-8 w-8 text-pup-maroon">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m3 16 5-5 4 4 3-3 6 6" />
+                            <circle cx="9" cy="9" r="1.5" />
+                        </svg>
+                        <span class="rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white">@CategoryLabel</span>
+                    </div>
+                }
+
+                <button type="button"
+                        @onclick="ToggleBookmarkAsync"
+                        disabled="@IsBookmarkBusy"
+                        aria-pressed="@(IsSaved ? "true" : "false")"
+                        aria-label="@(IsSaved ? $"Remove {Place.Name} from saved places" : $"Save {Place.Name}")"
+                        class="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full bg-white/90 backdrop-blur-xs transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"
+                         fill="@(IsSaved ? "currentColor" : "none")"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         class="@(IsSaved ? "h-5 w-5 text-save-star" : "h-5 w-5 text-ink-secondary")">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.4l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5Z" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-5 px-5 py-5">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span class="inline-flex items-center gap-1.5" aria-label="@RatingAriaLabel">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5 text-rating-star">
+                            <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                        </svg>
+                        <span class="font-display text-lg font-extrabold text-ink-primary">@FormatRating(Place.AverageRating)</span>
+                        <span class="text-sm text-ink-secondary">@ReviewText</span>
+                    </span>
+                    @if (DistanceText is not null)
+                    {
+                        <span class="inline-flex items-center gap-1 rounded-full bg-cream-card px-3 py-1 text-xs font-semibold text-ink-primary">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5 text-pup-maroon">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" />
+                                <circle cx="12" cy="10" r="2.5" />
+                            </svg>
+                            @DistanceText
+                        </span>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Place.Address))
+                {
+                    <p class="text-sm leading-6 text-ink-secondary">@Place.Address</p>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Place.Description))
+                {
+                    <p class="text-sm leading-6 text-ink-primary">@Place.Description</p>
+                }
+
+                <div class="flex flex-wrap gap-2" aria-label="Place features">
+                    <PillTag Kind="@PillTag.KindBudget" Text="@Place.Budget" />
+                    <PillTag Kind="@PillTag.KindVenueType" Text="@Place.VenueType" />
+                    @if (Place.HasWifi)
+                    {
+                        <PillTag Kind="@PillTag.KindAmenity" Text="Wi-Fi" />
+                    }
+                    @if (Place.HasCharging)
+                    {
+                        <PillTag Kind="@PillTag.KindAmenity" Text="Charging" />
+                    }
+                    @if (Place.AcceptsCash)
+                    {
+                        <PillTag Kind="@PillTag.KindPayment" Text="Cash" />
+                    }
+                    @if (Place.AcceptsOnlinePayment)
+                    {
+                        <PillTag Kind="@PillTag.KindPayment" Text="Online Payment" />
+                    }
+                </div>
+
+                @if (GoogleMapsUrl is not null)
+                {
+                    <a href="@GoogleMapsUrl"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-black/10 bg-cream-card px-4 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />
+                        </svg>
+                        Open in Google Maps
+                        <span class="sr-only">(opens in a new tab)</span>
+                    </a>
+                }
+
+                @if (_authLoaded && !_isAuthenticated)
+                {
+                    <div class="rounded-[var(--radius-card)] border border-cream-border bg-cream-card p-4">
+                        <p class="text-sm font-semibold text-ink-primary">Sign in to rate or bookmark this place</p>
+                        <p class="mt-1 text-sm leading-6 text-ink-secondary">Share your review and keep your favorite spots saved.</p>
+                        <a href="/auth/user"
+                           class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                            Sign in
+                        </a>
+                    </div>
+                }
+
+                @if (_authLoaded && _isAuthenticated)
+                {
+                    <section aria-labelledby="rating-form-heading" class="space-y-3">
+                        <h3 id="rating-form-heading" class="font-display text-base font-extrabold text-ink-primary">Your rating</h3>
+
+                        @{ PlaceRatingItem? ownRating = OwnRating; }
+                        @if (ownRating is null)
+                        {
+                            <div class="space-y-3 rounded-[var(--radius-card)] border border-black/10 bg-cream-card p-4">
+                                <StarRatingInput Value="@_draftStars"
+                                                 ValueChanged="@(value => _draftStars = value)"
+                                                 Disabled="@_isSubmitting" />
+                                <label for="new-rating-comment" class="sr-only">Review comment</label>
+                                <textarea id="new-rating-comment"
+                                          @bind="_draftComment"
+                                          @bind:event="oninput"
+                                          maxlength="500"
+                                          rows="3"
+                                          placeholder="Share a quick tip for fellow Iskolars (optional)"
+                                          class="block min-h-[88px] w-full resize-y rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"></textarea>
+                                @if (_formError is not null)
+                                {
+                                    <p class="text-sm text-danger" role="alert">@_formError</p>
+                                }
+                                <button type="button"
+                                        @onclick="SubmitNewRatingAsync"
+                                        disabled="@(_isSubmitting || _draftStars < 1)"
+                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                    @(_isSubmitting ? "Submitting..." : "Submit Rating")
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            PlaceRatingItem existingRating = ownRating;
+                            @if (_editMode)
+                            {
+                                <div class="space-y-3 rounded-[var(--radius-card)] border border-black/10 bg-cream-card p-4">
+                                    <StarRatingInput Value="@_draftStars"
+                                                     ValueChanged="@(value => _draftStars = value)"
+                                                     Disabled="@_isSubmitting" />
+                                    <label for="edit-rating-comment" class="sr-only">Review comment</label>
+                                    <textarea id="edit-rating-comment"
+                                              @bind="_draftComment"
+                                              @bind:event="oninput"
+                                              maxlength="500"
+                                              rows="3"
+                                              class="block min-h-[88px] w-full resize-y rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-3 py-2 text-sm text-ink-primary placeholder:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2"></textarea>
+                                    @if (_formError is not null)
+                                    {
+                                        <p class="text-sm text-danger" role="alert">@_formError</p>
+                                    }
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button"
+                                                @onclick="SubmitEditRatingAsync"
+                                                disabled="@(_isSubmitting || _draftStars < 1)"
+                                                class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                            @(_isSubmitting ? "Saving..." : "Save Changes")
+                                        </button>
+                                        <button type="button"
+                                                @onclick="CancelEdit"
+                                                disabled="@_isSubmitting"
+                                                class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="rounded-[var(--radius-pill)] border border-success/30 bg-success-bg p-4">
+                                    <p class="text-xs font-bold uppercase tracking-wide text-success">Your rating</p>
+                                    <div class="mt-2 flex items-center gap-1" aria-label="@GetStarsAriaLabel(existingRating.Stars)">
+                                        @for (int star = 1; star <= 5; star++)
+                                        {
+                                            <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                 fill="@(star <= existingRating.Stars ? "currentColor" : "none")"
+                                                 stroke="currentColor"
+                                                 stroke-width="1.6"
+                                                 class="@(star <= existingRating.Stars ? "h-5 w-5 text-rating-star" : "h-5 w-5 text-black/20")">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                            </svg>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(existingRating.Comment))
+                                    {
+                                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-ink-primary">@existingRating.Comment</p>
+                                    }
+                                    @if (_confirmDelete)
+                                    {
+                                        <div class="mt-3 rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-3">
+                                            <p class="text-sm font-semibold text-danger">Delete this rating?</p>
+                                            <div class="mt-2 flex flex-wrap gap-2">
+                                                <button type="button"
+                                                        @onclick="ConfirmDeleteRatingAsync"
+                                                        disabled="@_isSubmitting"
+                                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-danger px-5 py-2 text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                    @(_isSubmitting ? "Deleting..." : "Confirm Delete")
+                                                </button>
+                                                <button type="button"
+                                                        @onclick="CancelDelete"
+                                                        disabled="@_isSubmitting"
+                                                        class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-black/10 bg-surface-card px-5 py-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="mt-3 flex flex-wrap gap-2">
+                                            <button type="button"
+                                                    @onclick="() => StartEdit(existingRating)"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                Edit Rating
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="RequestDelete"
+                                                    class="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-danger/30 bg-surface-card px-5 py-2 text-sm font-semibold text-danger transition-colors hover:bg-danger-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                                Delete Rating
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </section>
+                }
+
+                <section aria-labelledby="reviews-heading" class="space-y-3">
+                    <h3 id="reviews-heading" class="font-display text-base font-extrabold text-ink-primary">Student reviews</h3>
+
+                    @if (_loadingRatings)
+                    {
+                        <div role="status" aria-live="polite">
+                            <span class="sr-only">Loading reviews...</span>
+                            @for (int index = 0; index < 3; index++)
+                            {
+                                <div class="mb-2 animate-pulse rounded-[var(--radius-card)] border border-black/10 bg-cream-card p-4" aria-hidden="true">
+                                    <div class="h-4 w-1/3 rounded bg-surface-muted"></div>
+                                    <div class="mt-2 h-3 w-1/4 rounded bg-surface-muted"></div>
+                                    <div class="mt-3 h-3 w-full rounded bg-surface-muted"></div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (_ratingsError is not null)
+                    {
+                        <div class="rounded-[var(--radius-card)] border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert">
+                            <p class="font-semibold">Unable to load reviews</p>
+                            <p class="mt-1 leading-6">@_ratingsError</p>
+                            <button type="button"
+                                    @onclick="RetryLoadRatingsAsync"
+                                    class="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] bg-pup-maroon px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+                                Retry
+                            </button>
+                        </div>
+                    }
+                    else if (_ratings.Count == 0)
+                    {
+                        <p class="rounded-[var(--radius-card)] border border-black/10 bg-cream-card p-4 text-sm text-ink-secondary">
+                            No ratings yet — be the first!
+                        </p>
+                    }
+                    else
+                    {
+                        <ul class="space-y-3">
+                            @foreach (PlaceRatingItem rating in _ratings)
+                            {
+                                <li class="rounded-[var(--radius-card)] border border-black/10 bg-cream-card p-4">
+                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="truncate text-sm font-semibold text-ink-primary">
+                                                @rating.EffectiveReviewerName
+                                                @if (_isAuthenticated && string.Equals(rating.UserId, _currentUserId, StringComparison.Ordinal))
+                                                {
+                                                    <span class="font-normal text-ink-muted">(You)</span>
+                                                }
+                                            </p>
+                                            <div class="mt-1 flex items-center gap-0.5" aria-label="@GetStarsAriaLabel(rating.Stars)">
+                                                @for (int star = 1; star <= 5; star++)
+                                                {
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                         fill="@(star <= rating.Stars ? "currentColor" : "none")"
+                                                         stroke="currentColor"
+                                                         stroke-width="1.6"
+                                                         class="@(star <= rating.Stars ? "h-4 w-4 text-rating-star" : "h-4 w-4 text-black/20")">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                                                    </svg>
+                                                }
+                                            </div>
+                                        </div>
+                                        <span class="text-xs text-ink-muted">@FormatDate(rating.UpdatedAt)</span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(rating.Comment))
+                                    {
+                                        <p class="mt-2 whitespace-pre-line break-words text-sm leading-6 text-ink-primary">@rating.Comment</p>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string ValidationMessage = "Choose 1 to 5 stars and keep your comment under 500 characters.";
+
+    private readonly CancellationTokenSource _loadCts = new();
+
+    private ElementReference _dialogElement;
+    private string? _loadedPlaceId;
+    private string? _photoUrl;
+    private bool _photoFailed;
+    private bool _authLoaded;
+    private bool _isAuthenticated;
+    private string _currentUserId = string.Empty;
+    private string _currentDisplayName = string.Empty;
+    private string _currentUsername = string.Empty;
+    private bool _loadingRatings;
+    private IReadOnlyList<PlaceRatingItem> _ratings = Array.Empty<PlaceRatingItem>();
+    private string? _ratingsError;
+    private bool _editMode;
+    private bool _confirmDelete;
+    private bool _isSubmitting;
+    private int _draftStars;
+    private string _draftComment = string.Empty;
+    private string? _formError;
+    private bool _disposed;
+
+    [Parameter]
+    [EditorRequired]
+    public PlaceSummary Place { get; set; } = null!;
+
+    [Parameter]
+    public bool IsSaved { get; set; }
+
+    [Parameter]
+    public bool IsBookmarkBusy { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggleBookmark { get; set; }
+
+    [Parameter]
+    public EventCallback<(string PlaceId, double AverageRating, int ReviewCount)> OnRatingSummaryChanged { get; set; }
+
+    private PlaceRatingItem? OwnRating =>
+        string.IsNullOrEmpty(_currentUserId)
+            ? null
+            : _ratings.FirstOrDefault(rating =>
+                string.Equals(rating.UserId, _currentUserId, StringComparison.Ordinal));
+
+    private string CategoryLabel => string.IsNullOrWhiteSpace(Place.Category) ? "Place" : Place.Category;
+
+    private bool ShowPhoto => !_photoFailed && IsSafeImageUrl(Place.PhotoUrl);
+
+    private string RatingText => Place.AverageRating.ToString("0.0", CultureInfo.CurrentCulture);
+
+    private string ReviewText => Place.ReviewCount == 1 ? "(1 review)" : $"({Place.ReviewCount} reviews)";
+
+    private string RatingAriaLabel =>
+        $"Rated {RatingText} out of 5 from {Place.ReviewCount} {(Place.ReviewCount == 1 ? "review" : "reviews")}";
+
+    private string? DistanceText { get; set; }
+
+    private string? GoogleMapsUrl =>
+        Place.HasValidCoordinates
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                "https://www.google.com/maps/search/?api=1&query={0},{1}",
+                Place.Latitude!.Value,
+                Place.Longitude!.Value)
+            : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!string.Equals(Place.PhotoUrl, _photoUrl, StringComparison.Ordinal))
+        {
+            _photoUrl = Place.PhotoUrl;
+            _photoFailed = false;
+        }
+
+        DistanceText = CalculateDistanceText();
+
+        if (!string.Equals(_loadedPlaceId, Place.PlaceId, StringComparison.Ordinal))
+        {
+            _loadedPlaceId = Place.PlaceId;
+            ResetRatingState();
+            await LoadRatingsAsync(Place.PlaceId);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await _dialogElement.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // Focus stays on the previously focused element; the close button remains reachable.
+        }
+        catch (InvalidOperationException)
+        {
+            // Rendering outside a browser (e.g. prerender) has no JS runtime to focus with.
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _loadCts.Cancel();
+        _loadCts.Dispose();
+    }
+
+    private void ResetRatingState()
+    {
+        _ratings = Array.Empty<PlaceRatingItem>();
+        _ratingsError = null;
+        _editMode = false;
+        _confirmDelete = false;
+        _isSubmitting = false;
+        _draftStars = 0;
+        _draftComment = string.Empty;
+        _formError = null;
+    }
+
+    private async Task LoadRatingsAsync(string placeId)
+    {
+        _loadingRatings = true;
+        _ratingsError = null;
+
+        try
+        {
+            AuthenticationState authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            ClaimsPrincipal user = authState.User;
+            _isAuthenticated = user.Identity?.IsAuthenticated == true;
+            _currentUserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+            _currentDisplayName = user.FindFirst(SupabaseAuthStateProvider.DisplayNameClaimType)?.Value ?? string.Empty;
+            _currentUsername = user.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+            _authLoaded = true;
+
+            RatingLoadResult result = await RatingService.GetRatingsForPlaceAsync(placeId, _loadCts.Token);
+            if (!string.Equals(_loadedPlaceId, placeId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                _ratings = result.Ratings;
+            }
+            else
+            {
+                _ratingsError = result.ErrorMessage;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The drawer was closed or the place changed while loading.
+        }
+        finally
+        {
+            if (string.Equals(_loadedPlaceId, placeId, StringComparison.Ordinal))
+            {
+                _loadingRatings = false;
+            }
+        }
+    }
+
+    private Task RetryLoadRatingsAsync() =>
+        string.IsNullOrEmpty(_loadedPlaceId)
+            ? Task.CompletedTask
+            : LoadRatingsAsync(_loadedPlaceId);
+
+    private async Task CloseAsync()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    private Task ToggleBookmarkAsync() => OnToggleBookmark.InvokeAsync();
+
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            await CloseAsync();
+        }
+    }
+
+    private void OnPhotoError()
+    {
+        _photoFailed = true;
+    }
+
+    private void StartEdit(PlaceRatingItem rating)
+    {
+        _draftStars = rating.Stars;
+        _draftComment = rating.Comment;
+        _formError = null;
+        _confirmDelete = false;
+        _editMode = true;
+    }
+
+    private void CancelEdit()
+    {
+        _editMode = false;
+        _formError = null;
+    }
+
+    private void RequestDelete()
+    {
+        _confirmDelete = true;
+        _editMode = false;
+        _formError = null;
+    }
+
+    private void CancelDelete()
+    {
+        _confirmDelete = false;
+    }
+
+    private async Task SubmitNewRatingAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        if (!ValidateDraft(out string normalizedComment))
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            RatingMutationResult result = await RatingService.CreateRatingAsync(
+                Place.PlaceId,
+                _draftStars,
+                normalizedComment,
+                _loadCts.Token);
+
+            if (!result.IsSuccess)
+            {
+                HandleMutationFailure(result.FailureReason, result.ErrorMessage);
+                return;
+            }
+
+            PlaceRatingItem? created = result.Rating is not null
+                ? EnrichOwnRating(result.Rating with
+                {
+                    PlaceId = string.IsNullOrWhiteSpace(result.Rating.PlaceId) ? Place.PlaceId : result.Rating.PlaceId,
+                    UserId = string.IsNullOrWhiteSpace(result.Rating.UserId) ? _currentUserId : result.Rating.UserId,
+                    Stars = result.Rating.Stars > 0 ? result.Rating.Stars : _draftStars,
+                    Comment = string.IsNullOrWhiteSpace(result.Rating.Comment) ? normalizedComment : result.Rating.Comment
+                }, fallback: null)
+                : new PlaceRatingItem(
+                    Id: string.Empty,
+                    PlaceId: Place.PlaceId,
+                    UserId: _currentUserId,
+                    Stars: _draftStars,
+                    Comment: normalizedComment,
+                    CreatedAt: DateTimeOffset.UtcNow,
+                    UpdatedAt: DateTimeOffset.UtcNow,
+                    ReviewerDisplayName: _currentDisplayName,
+                    ReviewerUsername: _currentUsername);
+
+            List<PlaceRatingItem> updated = _ratings
+                .Where(rating => !string.Equals(rating.UserId, _currentUserId, StringComparison.Ordinal))
+                .ToList();
+            updated.Insert(0, created);
+            _ratings = updated;
+
+            _draftStars = 0;
+            _draftComment = string.Empty;
+            _formError = null;
+            ToastService.ShowSuccess("Rating submitted!");
+            await NotifySummaryChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The drawer closed while submitting.
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task SubmitEditRatingAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        PlaceRatingItem? existing = OwnRating;
+        if (existing is null)
+        {
+            _editMode = false;
+            return;
+        }
+
+        if (!ValidateDraft(out string normalizedComment))
+        {
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            RatingMutationResult result = await RatingService.UpdateRatingAsync(
+                existing.Id,
+                _draftStars,
+                normalizedComment,
+                _loadCts.Token);
+
+            if (!result.IsSuccess)
+            {
+                HandleMutationFailure(result.FailureReason, result.ErrorMessage);
+                return;
+            }
+
+            PlaceRatingItem updatedRating = result.Rating is not null
+                ? EnrichOwnRating(result.Rating with
+                {
+                    Id = string.IsNullOrWhiteSpace(result.Rating.Id) ? existing.Id : result.Rating.Id,
+                    PlaceId = string.IsNullOrWhiteSpace(result.Rating.PlaceId) ? Place.PlaceId : result.Rating.PlaceId,
+                    UserId = string.IsNullOrWhiteSpace(result.Rating.UserId) ? _currentUserId : result.Rating.UserId,
+                    Stars = result.Rating.Stars > 0 ? result.Rating.Stars : _draftStars,
+                    Comment = string.IsNullOrWhiteSpace(result.Rating.Comment) ? normalizedComment : result.Rating.Comment
+                }, fallback: existing)
+                : existing with
+                {
+                    Stars = _draftStars,
+                    Comment = normalizedComment,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                };
+
+            _ratings = _ratings
+                .Select(rating => string.Equals(rating.Id, updatedRating.Id, StringComparison.Ordinal)
+                    || string.Equals(rating.UserId, _currentUserId, StringComparison.Ordinal)
+                        ? updatedRating
+                        : rating)
+                .OrderByDescending(rating => rating.UpdatedAt)
+                .ToList();
+
+            _editMode = false;
+            _formError = null;
+            ToastService.ShowSuccess("Rating updated!");
+            await NotifySummaryChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The drawer closed while submitting.
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task ConfirmDeleteRatingAsync()
+    {
+        if (_isSubmitting)
+        {
+            return;
+        }
+
+        PlaceRatingItem? existing = OwnRating;
+        if (existing is null)
+        {
+            _confirmDelete = false;
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            RatingMutationResult result = await RatingService.DeleteRatingAsync(existing.Id, _loadCts.Token);
+            if (!result.IsSuccess)
+            {
+                HandleMutationFailure(result.FailureReason, result.ErrorMessage);
+                return;
+            }
+
+            _ratings = _ratings
+                .Where(rating => !string.Equals(rating.Id, existing.Id, StringComparison.Ordinal)
+                    && !string.Equals(rating.UserId, _currentUserId, StringComparison.Ordinal))
+                .ToList();
+
+            _confirmDelete = false;
+            _editMode = false;
+            _draftStars = 0;
+            _draftComment = string.Empty;
+            ToastService.ShowSuccess("Rating deleted.");
+            await NotifySummaryChangedAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The drawer closed while submitting.
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private bool ValidateDraft(out string normalizedComment)
+    {
+        normalizedComment = (_draftComment ?? string.Empty).Trim();
+
+        if (_draftStars < 1 || _draftStars > 5 || normalizedComment.Length > 500)
+        {
+            _formError = ValidationMessage;
+            return false;
+        }
+
+        _formError = null;
+        return true;
+    }
+
+    private PlaceRatingItem EnrichOwnRating(PlaceRatingItem rating, PlaceRatingItem? fallback)
+    {
+        string displayName = !string.IsNullOrWhiteSpace(rating.ReviewerDisplayName)
+            ? rating.ReviewerDisplayName
+            : (!string.IsNullOrWhiteSpace(fallback?.ReviewerDisplayName)
+                ? fallback.ReviewerDisplayName
+                : _currentDisplayName);
+
+        string username = !string.IsNullOrWhiteSpace(rating.ReviewerUsername)
+            ? rating.ReviewerUsername
+            : (!string.IsNullOrWhiteSpace(fallback?.ReviewerUsername)
+                ? fallback.ReviewerUsername
+                : _currentUsername);
+
+        return rating with
+        {
+            ReviewerDisplayName = displayName,
+            ReviewerUsername = username
+        };
+    }
+
+    private void HandleMutationFailure(RatingFailureReason reason, string errorMessage)
+    {
+        string message = string.IsNullOrWhiteSpace(errorMessage)
+            ? "Unable to save your rating. Please try again."
+            : errorMessage;
+
+        if (reason == RatingFailureReason.AuthRequired)
+        {
+            _isAuthenticated = false;
+            _editMode = false;
+            _confirmDelete = false;
+            ToastService.ShowWarning(message);
+            return;
+        }
+
+        if (reason == RatingFailureReason.ValidationFailed
+            || reason == RatingFailureReason.DuplicateRating
+            || reason == RatingFailureReason.NotFound)
+        {
+            _formError = message;
+        }
+
+        ToastService.ShowError(message);
+    }
+
+    private async Task NotifySummaryChangedAsync()
+    {
+        int reviewCount = _ratings.Count;
+        double averageRating = reviewCount == 0
+            ? 0.0
+            : Math.Round(_ratings.Average(rating => rating.Stars), 2);
+
+        await OnRatingSummaryChanged.InvokeAsync((Place.PlaceId, averageRating, reviewCount));
+    }
+
+    private string? CalculateDistanceText()
+    {
+        if (!Place.HasValidCoordinates)
+        {
+            return null;
+        }
+
+        double meters = CoordinateValidator.CalculateDistanceMeters(
+            PlaceConstants.PupMainCampusLatitude,
+            PlaceConstants.PupMainCampusLongitude,
+            Place.Latitude!.Value,
+            Place.Longitude!.Value);
+
+        if (meters < 1000.0)
+        {
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                "{0:0} m from PUP Main Campus",
+                Math.Round(meters / 10.0) * 10.0);
+        }
+
+        return string.Format(
+            CultureInfo.CurrentCulture,
+            "{0:0.0} km from PUP Main Campus",
+            meters / 1000.0);
+    }
+
+    private static string FormatRating(double rating) =>
+        rating.ToString("0.0", CultureInfo.CurrentCulture);
+
+    private static string GetStarsAriaLabel(int stars) =>
+        $"{stars} out of 5 stars";
+
+    private static string FormatDate(DateTimeOffset date) =>
+        date == default
+            ? string.Empty
+            : date.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.CurrentCulture);
+
+    private static bool IsSafeImageUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+}

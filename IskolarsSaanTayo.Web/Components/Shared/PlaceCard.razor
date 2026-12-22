@@ -1,0 +1,186 @@
+@using System.Globalization
+
+<article class="relative flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-black/10 bg-surface-card shadow-card transition hover:border-cream-border hover:shadow-overlay">
+    <button type="button"
+            @onclick="OpenAsync"
+            aria-label="@($"View details for {Place.Name}")"
+            class="flex w-full cursor-pointer flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+        <div class="relative aspect-video w-full overflow-hidden bg-pup-maroon/10">
+            @if (ShowPhoto)
+            {
+                <img src="@Place.PhotoUrl"
+                     alt="@($"{Place.Name} photo")"
+                     loading="lazy"
+                     decoding="async"
+                     @onerror="OnPhotoError"
+                     class="h-full w-full object-cover" />
+                <span class="absolute bottom-2 left-2 rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white shadow-card">@CategoryLabel</span>
+            }
+            else
+            {
+                <div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-pup-maroon/10 px-4 text-center"
+                     role="img"
+                     aria-label="No photo available for @Place.Name">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="h-8 w-8 text-pup-maroon">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m3 16 5-5 4 4 3-3 6 6" />
+                        <circle cx="9" cy="9" r="1.5" />
+                    </svg>
+                    <span class="rounded-full bg-pup-maroon px-3 py-1 text-xs font-bold text-white">@CategoryLabel</span>
+                </div>
+            }
+        </div>
+
+        <div class="flex flex-1 flex-col gap-2 p-4">
+            <div class="flex items-start justify-between gap-3">
+                <h3 class="min-w-0 flex-1 font-display text-base font-extrabold leading-snug text-ink-primary">@Place.Name</h3>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                <span class="inline-flex items-center gap-1 font-semibold text-ink-primary" aria-label="@RatingAriaLabel">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="h-3.5 w-3.5 text-rating-star">
+                        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.4l6.6-.9 2.9-6Z" />
+                    </svg>
+                    @FormatRating(Place.AverageRating)
+                    <span class="font-normal text-ink-muted">(@Place.ReviewCount)</span>
+                </span>
+                @if (DistanceText is not null)
+                {
+                    <span class="inline-flex items-center gap-1">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5 text-pup-maroon">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z" />
+                            <circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                        @DistanceText
+                    </span>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Place.Description))
+            {
+                <p class="line-clamp-2 text-sm leading-6 text-ink-secondary">@Place.Description</p>
+            }
+
+            <div class="mt-auto flex flex-wrap gap-1.5 pt-1" aria-label="Place features">
+                <PillTag Kind="@PillTag.KindBudget" Text="@Place.Budget" />
+                <PillTag Kind="@PillTag.KindVenueType" Text="@Place.VenueType" />
+                @if (Place.HasWifi)
+                {
+                    <PillTag Kind="@PillTag.KindAmenity" Text="Wi-Fi" />
+                }
+                @if (Place.HasCharging)
+                {
+                    <PillTag Kind="@PillTag.KindAmenity" Text="Charging" />
+                }
+                @if (Place.AcceptsCash)
+                {
+                    <PillTag Kind="@PillTag.KindPayment" Text="Cash" />
+                }
+                @if (Place.AcceptsOnlinePayment)
+                {
+                    <PillTag Kind="@PillTag.KindPayment" Text="Online Payment" />
+                }
+            </div>
+        </div>
+    </button>
+
+    <button type="button"
+            @onclick="ToggleBookmarkAsync"
+            @onclick:stopPropagation="true"
+            disabled="@IsBookmarkBusy"
+            aria-pressed="@(IsSaved ? "true" : "false")"
+            aria-label="@(IsSaved ? $"Remove {Place.Name} from saved places" : $"Save {Place.Name}")"
+            class="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full bg-white/90 backdrop-blur-xs transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">
+        <svg aria-hidden="true" viewBox="0 0 24 24"
+             fill="@(IsSaved ? "currentColor" : "none")"
+             stroke="currentColor"
+             stroke-width="1.8"
+             class="@(IsSaved ? "h-5 w-5 text-save-star" : "h-5 w-5 text-ink-secondary")">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.4l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5Z" />
+        </svg>
+    </button>
+</article>
+
+@code {
+    private string? _photoUrl;
+    private bool _photoFailed;
+
+    [Parameter]
+    [EditorRequired]
+    public PlaceSummary Place { get; set; } = null!;
+
+    [Parameter]
+    public bool IsSaved { get; set; }
+
+    [Parameter]
+    public bool IsBookmarkBusy { get; set; }
+
+    [Parameter]
+    public EventCallback<PlaceSummary> OnSelect { get; set; }
+
+    [Parameter]
+    public EventCallback<PlaceSummary> OnToggleBookmark { get; set; }
+
+    private string CategoryLabel => string.IsNullOrWhiteSpace(Place.Category) ? "Place" : Place.Category;
+
+    private bool ShowPhoto => !_photoFailed && IsSafeImageUrl(Place.PhotoUrl);
+
+    private string RatingAriaLabel =>
+        $"Rated {FormatRating(Place.AverageRating)} out of 5 from {Place.ReviewCount} {(Place.ReviewCount == 1 ? "review" : "reviews")}";
+
+    private string? DistanceText { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(Place.PhotoUrl, _photoUrl, StringComparison.Ordinal))
+        {
+            _photoUrl = Place.PhotoUrl;
+            _photoFailed = false;
+        }
+
+        DistanceText = CalculateDistanceText();
+    }
+
+    private Task OpenAsync() => OnSelect.InvokeAsync(Place);
+
+    private Task ToggleBookmarkAsync() => OnToggleBookmark.InvokeAsync(Place);
+
+    private void OnPhotoError()
+    {
+        _photoFailed = true;
+    }
+
+    private string? CalculateDistanceText()
+    {
+        if (!Place.HasValidCoordinates)
+        {
+            return null;
+        }
+
+        double meters = CoordinateValidator.CalculateDistanceMeters(
+            PlaceConstants.PupMainCampusLatitude,
+            PlaceConstants.PupMainCampusLongitude,
+            Place.Latitude!.Value,
+            Place.Longitude!.Value);
+
+        if (meters < 1000.0)
+        {
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                "{0:0} m from PUP",
+                Math.Round(meters / 10.0) * 10.0);
+        }
+
+        return string.Format(
+            CultureInfo.CurrentCulture,
+            "{0:0.0} km from PUP",
+            meters / 1000.0);
+    }
+
+    private static string FormatRating(double rating) =>
+        rating.ToString("0.0", CultureInfo.CurrentCulture);
+
+    private static bool IsSafeImageUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+}

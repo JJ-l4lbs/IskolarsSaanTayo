@@ -1,3 +1,4 @@
+using IskolarsSaanTayo.Constants;
 using IskolarsSaanTayo.Validation;
 
 namespace IskolarsSaanTayo.Web.Services.Places;
@@ -92,6 +93,45 @@ public sealed class PlaceLoadResult
 }
 
 /// <summary>
+/// Sort order options for the Browse Places grid.
+/// </summary>
+public enum PlaceSortOption
+{
+    NameAsc = 0,
+    HighestRated,
+    MostReviewed,
+    NearestToPup
+}
+
+/// <summary>
+/// Full filter and sort criteria used by the Browse Places page.
+/// </summary>
+public sealed record PlaceFilterCriteria
+{
+    public string? SearchQuery { get; init; }
+
+    public string? Category { get; init; }
+
+    public string? Budget { get; init; }
+
+    public string? VenueType { get; init; }
+
+    public bool RequireWifi { get; init; }
+
+    public bool RequireCharging { get; init; }
+
+    public bool RequireCash { get; init; }
+
+    public bool RequireOnlinePayment { get; init; }
+
+    public bool SavedOnly { get; init; }
+
+    public IReadOnlySet<string>? SavedPlaceIds { get; init; }
+
+    public PlaceSortOption SortBy { get; init; } = PlaceSortOption.NameAsc;
+}
+
+/// <summary>
 /// Pure search and category filtering shared by the desktop rail and mobile sheet.
 /// </summary>
 public static class PlaceFilterHelper
@@ -101,6 +141,10 @@ public static class PlaceFilterHelper
     public static bool IsCategoryFilterActive(string? selectedCategory) =>
         !string.IsNullOrWhiteSpace(selectedCategory)
         && !string.Equals(selectedCategory.Trim(), AllCategories, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsFilterValueActive(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && !string.Equals(value.Trim(), AllCategories, StringComparison.OrdinalIgnoreCase);
 
     public static IReadOnlyList<PlaceSummary> Filter(
         IReadOnlyList<PlaceSummary> places,
@@ -137,6 +181,96 @@ public static class PlaceFilterHelper
         }
 
         return matches;
+    }
+
+    public static IReadOnlyList<PlaceSummary> FilterAndSort(
+        IReadOnlyList<PlaceSummary> places,
+        PlaceFilterCriteria criteria)
+    {
+        ArgumentNullException.ThrowIfNull(places);
+        ArgumentNullException.ThrowIfNull(criteria);
+
+        IReadOnlyList<PlaceSummary> initialMatches =
+            Filter(places, criteria.SearchQuery, criteria.Category);
+
+        bool hasBudget = IsFilterValueActive(criteria.Budget);
+        bool hasVenueType = IsFilterValueActive(criteria.VenueType);
+        string? budget = hasBudget ? criteria.Budget!.Trim() : null;
+        string? venueType = hasVenueType ? criteria.VenueType!.Trim() : null;
+
+        List<PlaceSummary> matches = new(initialMatches.Count);
+
+        foreach (PlaceSummary place in initialMatches)
+        {
+            if (hasBudget
+                && !string.Equals(place.Budget, budget, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (hasVenueType
+                && !string.Equals(place.VenueType, venueType, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (criteria.RequireWifi && !place.HasWifi)
+            {
+                continue;
+            }
+
+            if (criteria.RequireCharging && !place.HasCharging)
+            {
+                continue;
+            }
+
+            if (criteria.RequireCash && !place.AcceptsCash)
+            {
+                continue;
+            }
+
+            if (criteria.RequireOnlinePayment && !place.AcceptsOnlinePayment)
+            {
+                continue;
+            }
+
+            if (criteria.SavedOnly && criteria.SavedPlaceIds?.Contains(place.PlaceId) != true)
+            {
+                continue;
+            }
+
+            matches.Add(place);
+        }
+
+        IEnumerable<PlaceSummary> sorted = criteria.SortBy switch
+        {
+            PlaceSortOption.HighestRated => matches
+                .OrderByDescending(place => place.AverageRating)
+                .ThenByDescending(place => place.ReviewCount)
+                .ThenBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(place => place.PlaceId, StringComparer.OrdinalIgnoreCase),
+            PlaceSortOption.MostReviewed => matches
+                .OrderByDescending(place => place.ReviewCount)
+                .ThenByDescending(place => place.AverageRating)
+                .ThenBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(place => place.PlaceId, StringComparer.OrdinalIgnoreCase),
+            PlaceSortOption.NearestToPup => matches
+                .OrderBy(place => place.HasValidCoordinates ? 0 : 1)
+                .ThenBy(place => place.HasValidCoordinates
+                    ? CoordinateValidator.CalculateDistanceMeters(
+                        PlaceConstants.PupMainCampusLatitude,
+                        PlaceConstants.PupMainCampusLongitude,
+                        place.Latitude!.Value,
+                        place.Longitude!.Value)
+                    : double.MaxValue)
+                .ThenBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(place => place.PlaceId, StringComparer.OrdinalIgnoreCase),
+            _ => matches
+                .OrderBy(place => place.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(place => place.PlaceId, StringComparer.OrdinalIgnoreCase)
+        };
+
+        return sorted.ToList();
     }
 
     private static bool MatchesQuery(PlaceSummary place, string query) =>
