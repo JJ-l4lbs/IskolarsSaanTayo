@@ -26,6 +26,8 @@
 - `UI/` — UI helpers (`Toast`, `IAdminAware`)
 - `Assets/html/` — Interactive PUP campus map (`pup_map.html`, Leaflet + OSM)
 - `data/` — Local JSON data and place images (copied to output on build)
+- `supabase/` — Supabase backend: `config.toml`, `migrations/` (schema, RLS/RPCs, `place-images` storage), `seed.sql`, and `README.md`
+- `scripts/` — Zero-dependency Node.js utility scripts (e.g., `seed-places-from-json.mjs` for legacy `data/places/places.json` import)
 - `docs/specs/` — Active feature specs (frozen contracts written by Antigravity)
 - `docs/DESIGN_SYSTEM.md` — Canonical shared visual tokens, typography, pill styles, and accessibility baseline for WPF and Blazor web
 - `docs/comments/` — Per-spec code review logs written by Antigravity (`<TYPE>-<NNN>-<short-description>-review.md`)

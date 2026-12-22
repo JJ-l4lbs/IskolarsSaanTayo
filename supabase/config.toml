@@ -1,0 +1,14 @@
+# Supabase CLI configuration for Iskolar's Saan Tayo?
+# Docs: https://supabase.com/docs/guides/local-development/cli/config
+#
+# Only the settings required to run the versioned migrations in
+# `supabase/migrations/` and the idempotent seed in `supabase/seed.sql` are
+# declared here. Secrets are NEVER stored in this file; the local development
+# admin access code lives in `supabase/seed.sql` as a placeholder and must be
+# rotated through the Supabase SQL Editor for production environments.
+
+project_id = "iskolars-saan-tayo"
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
