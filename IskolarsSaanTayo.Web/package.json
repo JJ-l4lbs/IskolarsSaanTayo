@@ -1,0 +1,12 @@
+{
+  "name": "iskolarssaantayo-web",
+  "private": true,
+  "scripts": {
+    "css:build": "tailwindcss -i Styles/app.css -o wwwroot/css/app.min.css --minify",
+    "css:watch": "tailwindcss -i Styles/app.css -o wwwroot/css/app.min.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^4.0.0",
+    "@tailwindcss/cli": "^4.0.0"
+  }
+}

@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+@using System.Globalization
+
+<div class="min-h-screen bg-canvas text-ink-primary">
+    <header class="bg-gradient-to-r from-pup-maroon to-pup-maroon-bright text-white shadow-card">
+        <div class="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+            <h1 class="font-display text-2xl font-extrabold lg:text-3xl">Iskolar's Saan Tayo?</h1>
+            <p class="mt-1 text-white/90">PUP Main Campus Guide — Web Theme &amp; Core Verification</p>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center rounded-full bg-pup-gold px-3.5 py-1.5 text-sm font-semibold text-ink-primary">
+                    @CoreVerificationStatus
+                </span>
+                <span class="inline-flex items-center rounded-full border border-white/30 bg-white/15 px-3.5 py-1.5 text-sm font-medium text-white lg:hidden" aria-label="Active breakpoint: Mobile">
+                    Mobile (&lt; 1024px)
+                </span>
+                <span class="hidden items-center rounded-full border border-white/30 bg-white/15 px-3.5 py-1.5 text-sm font-medium text-white lg:inline-flex" aria-label="Active breakpoint: Desktop">
+                    Desktop (&gt;= 1024px)
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-10">
+        @Body
+    </main>
+</div>
+
+@code {
+    private static readonly string CoreVerificationStatus = string.Create(
+        CultureInfo.InvariantCulture,
+        $"PUP Center: {PlaceConstants.PupMainCampusLatitude:0.####}, {PlaceConstants.PupMainCampusLongitude:0.####} • Within 1 km: {CoordinateValidator.IsWithinPupRadius(PlaceConstants.PupMainCampusLatitude, PlaceConstants.PupMainCampusLongitude)}");
+}

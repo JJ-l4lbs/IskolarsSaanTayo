@@ -2,4 +2,5 @@
   <Project Path="IskolarsSaanTayo.csproj" />
   <Project Path="IskolarsSaanTayo.Core/IskolarsSaanTayo.Core.csproj" />
   <Project Path="IskolarsSaanTayo.Tests/IskolarsSaanTayo.Tests.csproj" />
+  <Project Path="IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj" />
 </Solution>

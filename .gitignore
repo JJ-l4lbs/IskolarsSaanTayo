@@ -22,6 +22,11 @@ appsettings.*.local.json
 *.key
 *.pem
 
+# Node / Tailwind / Web build output
+node_modules/
+dist/
+IskolarsSaanTayo.Web/wwwroot/css/app.min.css
+
 # Temporary / scratch
 z-temp/
 

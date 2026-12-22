@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <DefaultItemExcludes>$(DefaultItemExcludes);IskolarsSaanTayo.Tests\**;IskolarsSaanTayo.Core\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);IskolarsSaanTayo.Tests\**;IskolarsSaanTayo.Core\**;IskolarsSaanTayo.Web\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

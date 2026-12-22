@@ -2,12 +2,14 @@
 
 ## Project Overview
 - **Project:** Iskolar's Saan Tayo? — Desktop guide for PUP students to discover, map, filter, save, and rate places around PUP Main Campus.
-- **Stack:** C# / .NET 10 (`net10.0-windows`) WPF desktop app (`UseWPF=true`, `Nullable=enable`, `ImplicitUsings=enable`) with `Microsoft.Web.WebView2` (`1.0.4402.50`) and local JSON file storage (`data/`). Windows 10/11 only.
-- **Package Manager / CLI:** NuGet via `dotnet` CLI (verified with .NET SDK `10.0.401`).
+- **Stack:** C# / .NET 10 (`net10.0-windows`) WPF desktop app (`UseWPF=true`, `Nullable=enable`, `ImplicitUsings=enable`) with `Microsoft.Web.WebView2` (`1.0.4402.50`) and local JSON file storage (`data/`), plus a companion .NET 10 (`net10.0`) Blazor WebAssembly Standalone web app (`IskolarsSaanTayo.Web`) styled with Tailwind CSS v4 (`@tailwindcss/cli`). Windows 10/11 only for the WPF app.
+- **Package Manager / CLI:** NuGet via `dotnet` CLI (verified with .NET SDK `10.0.401`) and npm (Node.js `v22.23.3`, npm `10.9.9`) for Tailwind CSS in `IskolarsSaanTayo.Web/`.
 
 ## Commands (Run Before Finishing Any Task)
 - **Install / Restore:** `dotnet restore IskolarsSaanTayo.slnx`
 - **Run App (Dev):** `dotnet run --project IskolarsSaanTayo.csproj`
+- **Run Web App (Dev):** `dotnet run --project IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj`
+- **Publish Web App:** `dotnet publish IskolarsSaanTayo.Web/IskolarsSaanTayo.Web.csproj -c Release -o dist`
 - **Build / Typecheck:** `dotnet build IskolarsSaanTayo.slnx` *(must pass with 0 errors and 0 warnings; Release: `dotnet build IskolarsSaanTayo.slnx -c Release`)*
 - **Unit Tests:** `dotnet test IskolarsSaanTayo.slnx`
 
@@ -16,6 +18,7 @@
 - `Views/` — XAML views (`Auth/`, `Dashboard/`, `Styles/`)
 - `IskolarsSaanTayo.Core/` — Shared `net10.0` domain library (`Models/`, `Validation/`, `Constants/`)
 - `IskolarsSaanTayo.Tests/` — xUnit unit tests (`Validation/`, `Json/`, `Storage/`, `Models/`)
+- `IskolarsSaanTayo.Web/` — Blazor WebAssembly Standalone web app (`net10.0`): `Pages/`, `Layout/`, `Styles/app.css` (Tailwind CSS v4 entry), `wwwroot/` (`index.html`, `appsettings.json`, generated `css/app.min.css`), `package.json`
 - `Services/` — Auth, session, ratings, image utilities, and `PlaceDataNotifier`
 - `Storage/` — JSON file storage interfaces and `Impl/` implementations
 - `Json/` — `System.Text.Json` options and custom date converter
@@ -24,6 +27,7 @@
 - `Assets/html/` — Interactive PUP campus map (`pup_map.html`, Leaflet + OSM)
 - `data/` — Local JSON data and place images (copied to output on build)
 - `docs/specs/` — Active feature specs (frozen contracts written by Antigravity)
+- `docs/DESIGN_SYSTEM.md` — Canonical shared visual tokens, typography, pill styles, and accessibility baseline for WPF and Blazor web
 - `docs/comments/` — Per-spec code review logs written by Antigravity (`<TYPE>-<NNN>-<short-description>-review.md`)
 - `docs/adr/` — Architecture Decision Records (historical "why")
 

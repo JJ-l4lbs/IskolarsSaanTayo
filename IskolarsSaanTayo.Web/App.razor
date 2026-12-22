@@ -1,0 +1,17 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <div class="mx-auto max-w-6xl rounded-[var(--radius-card)] border border-black/10 bg-surface-card p-6 text-center shadow-card lg:p-10">
+                <h2 class="font-display text-2xl font-extrabold text-pup-maroon lg:text-3xl">Page not found</h2>
+                <p class="mt-3 text-ink-secondary">
+                    The page you're looking for doesn't exist. Return to the
+                    <a href="/" class="font-semibold text-pup-maroon underline underline-offset-2 hover:text-pup-maroon-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pup-gold focus-visible:ring-offset-2">PUP Token &amp; Pill Showcase</a>.
+                </p>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>
